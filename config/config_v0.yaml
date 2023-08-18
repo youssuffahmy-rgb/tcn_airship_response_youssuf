@@ -1,0 +1,41 @@
+# Parameters describing mass and aerodynamic properties of glider
+glider:
+    m: 4.5  # Aircraft mass [kg]
+    s: 0.79  # Reference area [m^2]
+    st: 23.6  # Aspect ratio
+    oe: 0.95  # Oswald factor
+    cd0: 0.015  # Zero lift drag coefficient
+    derivative_cl_alpha: 0.1  # Derivative d c_l/d alpha
+
+# Air density and gravitational constant
+physics:
+    rho: 1.225  # Air density [kg/m^3]
+    g: 9.81  # Gravitational acceleration [m/s^2]
+
+# Control config
+control:
+    V_A_range: [5,15]  # Bounds of the continuous uniform distribution the initial air speed is sampled from [m/s]
+    alpha_cmd: 6  # Constant commanded angle of attack [deg]
+    dist_switch_wp: 15  # Switch to next waypoint if distance to current waypoint is less than this value [m]
+    k_chi: 1.5  # Gain for lateral controller
+    phi_max: 45  # Max absolute roll angle [deg]
+
+# Parameters of the zigzag lawn mower pattern
+path:
+    field_size: [1000, 1000]  # Size of the field (north, east) [m]
+    flight_area_size: [800, 800]  # Size of the flight area, which is centered in the field (north, east) [m]
+    delta_north: 100  # Distance between waypoints in north direction [m]
+    delta_east: 100  # Distance between waypoints in east direction [m]
+    delta_from_path: 20  # Distance between waypoints from the path center [m]
+
+# Parameters for the updraft models
+updrafts:
+    n: [8, 10]  # Bounds of the discrete uniform distribution the number of updrafts is sampled from
+    w_range: [2, 10]  # Bounds of the continuous uniform distribution the updraft strength values are sampled from [m/s]
+    r_range: [25, 75]  # Bounds of the continuous uniform distribution the updraft width values are sampled from [m]
+    pos_range: [[100, 900], [100, 900]] # Bounds of the continuous uniform distribution the updraft positions are sampled from (north, east) [m]
+    dist_min: 200  # Minimum distance between the centers of two updrafts [m]
+
+# Parameters for the horizontal wind
+horizontal_wind:
+    v: [0, 0]  # Velocity of the horizontal wind (north, east) [m/s]

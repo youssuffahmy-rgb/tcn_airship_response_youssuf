@@ -1,0 +1,78 @@
+import json
+
+
+class PathGenerator:
+    """Class to generate paths according to a given config file."""
+    def __init__(self, config):
+        """
+        Initializes a new path generator based on a provided config file that contains the parameters that describe the
+        desired path properties.
+        """
+        self.config = config["path"]
+        self.north_border_width = int((self.config["field_size"][0]-self.config["flight_area_size"][0])/2)
+        self.east_border_width = int((self.config["field_size"][1]-self.config["flight_area_size"][1])/2)
+
+    def get_waypoints(self):
+        """
+        Calculates the waypoints of the path and returns them as a list of lists.
+        """
+        waypoints = [[self.north_border_width, self.east_border_width+self.config["delta_from_path"]]]
+        north_last, east_last = waypoints[0]
+        direction_long = "north"  # "north", "south", "skip_then_north", or "skip_then_south"
+        direction_lat = "west"  # "east" or "west"
+
+        while True:
+            # Step in east-west-direction
+            if direction_long in ("skip_then_north", "skip_then_south"):
+                if direction_lat == "east":
+                    east_new = east_last + self.config["delta_east"] - 2*self.config["delta_from_path"]
+                else:  # direction_lat == "west"
+                    east_new = east_last + self.config["delta_east"] + 2*self.config["delta_from_path"]
+            elif direction_lat == "east":
+                east_new = east_last + 2 * self.config["delta_from_path"]
+                direction_lat = "west"
+            else:  # direction_lat == "west"
+                east_new = east_last - 2 * self.config["delta_from_path"]
+                direction_lat = "east"
+
+            # Step in north-south-direction
+            if direction_long == "north":
+                north_new = north_last + self.config["delta_north"]
+                if north_new + self.config["delta_north"] > self.config["field_size"][0] - self.north_border_width:
+                    direction_long = "skip_then_south"
+                    if direction_lat == "east":
+                        direction_lat = "west"
+                    else:
+                        direction_lat = "east"
+            elif direction_long == "south":
+                north_new = north_last - self.config["delta_north"]
+                if north_new - self.config["delta_north"] < self.north_border_width:
+                    direction_long = "skip_then_north"
+                    if direction_lat == "east":
+                        direction_lat = "west"
+                    else:
+                        direction_lat = "east"
+            elif direction_long == "skip_then_south":
+                north_new = north_last
+                direction_long = "south"
+            else:  # direction_long == "skip_then_north"
+                north_new = north_last
+                direction_long = "north"
+
+            # Check if done
+            if east_new > self.config["field_size"][1] - self.east_border_width + self.config["delta_from_path"]:
+                break
+
+            # Add waypoint
+            waypoints.append([north_new, east_new])
+
+            # Remember last coordinates
+            north_last, east_last = north_new, east_new
+
+        return waypoints
+
+    @staticmethod
+    def save_waypoints_list_as_json_file(waypoints_list, filepath):
+        """Saves a list of lists with waypoints to a JSON file."""
+        with open(filepath, 'w') as f:
+            json.dump(waypoints_list, f)
