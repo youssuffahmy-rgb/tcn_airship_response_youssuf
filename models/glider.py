@@ -150,7 +150,7 @@ class Glider:
         # state derivative
         self.x_dot = np.append(g_v_K, g_a_K)
 
-    def step(self, dt=0.1):
+    def step(self):
         """
         Perform one Euler integration step with timestep dt. If the end of the path is reached,
         False is returned, otherwise True.
@@ -165,7 +165,7 @@ class Glider:
         self.update_dynamics()
 
         # Integrate (Euler method)
-        self.x += dt * self.x_dot
+        self.x += self.config["simulation"]["dt"] * self.x_dot
 
         # Return to indicate that the end of the path has not been reached yet.
         return True
