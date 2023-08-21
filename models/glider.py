@@ -29,9 +29,10 @@ class Glider:
         self.control = np.array([0, self.alpha_cmd])
 
         # Calc initial velocity that matches flight path
+        self.v_A_norm = rng.uniform(*self.config["control"]["V_A_range"])
         vec_to_second_wp = self.waypoints[1]-self.waypoints[0]
         vec_to_second_wp = vec_to_second_wp/np.linalg.norm(vec_to_second_wp)  # Normalize to get unit vector
-        velocity_init = vec_to_second_wp * rng.uniform(*self.config["control"]["V_A_range"])
+        velocity_init = vec_to_second_wp * self.v_A_norm
 
         # Set initial state (Start at first waypoint at 300m, facing the second waypoint)
         self.x = np.array([self.waypoints[0][0],  # north position
@@ -40,6 +41,7 @@ class Glider:
                            velocity_init[0],      # north velocity
                            velocity_init[1],      # east velocity
                            0])                    # down velocity
+        self.chi = np.arctan2(self.x[3], self.x[4])
 
         # Instantiate state derivative
         self.x_dot = np.zeros_like(self.x)
@@ -73,14 +75,14 @@ class Glider:
         velocity = self.x[3:6]
 
         # Calc chi
-        chi = np.arctan2(velocity[1], velocity[0])
+        self.chi = np.arctan2(velocity[1], velocity[0])
 
         # Calc guidance
         g_los = self.get_current_waypoint() - position[0:2]
         chi_cmd = np.arctan2(g_los[1], g_los[0])
 
         # Calc current error
-        chi_error = chi_cmd - chi
+        chi_error = chi_cmd - self.chi
 
         # Enforce that the angle error lies between -pi and +pi
         if chi_error > np.pi:
@@ -111,6 +113,7 @@ class Glider:
             "Hierarchical Reinforcement Learning Approach for Autonomous Cross-Country Soaring"
             Journal of Guidance, Control, and Dynamics 2023 46:1, 114-126
         """
+        # TODO: Check if variable names are flight-mechanically correct
         # control variables assignment
         mu_a = self.control.item(0)
         alpha = self.control.item(1)
@@ -125,14 +128,14 @@ class Glider:
         g_v_A = g_v_K - g_v_W
 
         # air-path angles
-        v_A_norm = np.maximum(np.linalg.norm(g_v_A), .1)
-        gamma_a = -np.arcsin(np.clip((g_v_A[2] / v_A_norm), -1, 1))
+        self.v_A_norm = np.maximum(np.linalg.norm(g_v_A), .1)
+        gamma_a = -np.arcsin(np.clip((g_v_A[2] / self.v_A_norm), -1, 1))
         chi_a = np.arctan2(g_v_A[1], g_v_A[0])
 
         # aerodynamic force in aerodynamic coordinates
         cl = 2 * np.pi * (self.config["glider"]["st"] / (self.config["glider"]["st"] + 2)) * alpha
         cd = self.config["glider"]["cd0"] + (1 / (np.pi * self.config["glider"]["st"] * self.config["glider"]["oe"])) * np.power(cl, 2)
-        a_f_A = (self.config["physics"]["rho"] / 2) * self.config["glider"]["s"] * np.power(v_A_norm, 2) * np.array(
+        a_f_A = (self.config["physics"]["rho"] / 2) * self.config["glider"]["s"] * np.power(self.v_A_norm, 2) * np.array(
             [[-cd], [0], [-cl]])
 
         # aerodynamic force in local NED coordinates
@@ -149,13 +152,13 @@ class Glider:
 
     def step(self, dt=0.1):
         """
-        Perform one Euler integration step with timestep dt. Returns the new state. If the end of the path is reached,
-        None is returned.
+        Perform one Euler integration step with timestep dt. If the end of the path is reached,
+        False is returned, otherwise True.
         """
         # Select waypoint for tracking
         self.update_waypoint_id()
         if self.waypoint_id_current > self.waypoint_id_max:
-            return None
+            return False
 
         # Update control and dynamics
         self.update_control()
@@ -164,8 +167,8 @@ class Glider:
         # Integrate (Euler method)
         self.x += dt * self.x_dot
 
-        # Return new state
-        return self.x
+        # Return to indicate that the end of the path has not been reached yet.
+        return True
 
     @staticmethod
     def get_rotation_matrix(angle, axis):
