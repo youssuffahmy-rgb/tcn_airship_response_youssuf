@@ -63,15 +63,27 @@ ax = plt.gca()
 ax.set_aspect('equal', adjustable='box')
 
 # Plot waypoints
-plt.plot(waypoints[:, 1], waypoints[:, 0])
+plt.plot(waypoints[:, 1], waypoints[:, 0], "--")
 
 # Plot simulated trajectory
 # TODO: Plot in 3D and show updrafts
 plt.plot(east_pos, north_pos)
+
+# Plot updrafts
+for updraft in wind.updrafts:
+    ax.add_patch(plt.Circle(updraft.pos, 0.33*updraft.r, color='gray', fill=False))
+    ax.add_patch(plt.Circle(updraft.pos, 0.66*updraft.r, color='darkgray', fill=False))
+    ax.add_patch(plt.Circle(updraft.pos, updraft.r, color='lightgray', fill=False))
+
+plt.legend(("Desired flight path", "Actual flight path", "Updrafts"))
 plt.show()
+
 
 # Plot altitude against time
 plt.plot(t_vec, altitude)
 plt.xlabel("t [s]")
 plt.ylabel("Altitude [m]")
 plt.show()
+
+# Print altitude at the end
+print(f"Altitude at the end: {altitude[-1]:.3f} m")

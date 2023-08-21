@@ -19,6 +19,7 @@ control:
     dist_switch_wp: 15  # Switch to next waypoint if distance to current waypoint is less than this value [m]
     k_chi: 1.5  # Gain for lateral controller
     phi_max: 45  # Max absolute roll angle [deg]
+    initial_altitude: 350  # Initial altitude of the glider [m]
 
 # Parameters of the zigzag lawn mower pattern
 path:
@@ -30,9 +31,9 @@ path:
 
 # Parameters for the updraft models
 updrafts:
-    n: [8, 10]  # Bounds of the discrete uniform distribution the number of updrafts is sampled from
+    n: [1, 3]  # Bounds of the discrete uniform distribution the number of updrafts is sampled from
     w_range: [2, 10]  # Bounds of the continuous uniform distribution the updraft strength values are sampled from [m/s]
-    r_range: [25, 75]  # Bounds of the continuous uniform distribution the updraft width values are sampled from [m]
+    r_range: [50, 100]  # Bounds of the continuous uniform distribution the updraft width values are sampled from [m]
     pos_range: [[100, 900], [100, 900]] # Bounds of the continuous uniform distribution the updraft positions are sampled from (north, east) [m]
     dist_min: 200  # Minimum distance between the centers of two updrafts [m]
 

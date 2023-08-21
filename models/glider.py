@@ -36,7 +36,7 @@ class Glider:
         # Set initial state (Start at first waypoint at 300m, facing the second waypoint)
         self.x = np.array([self.waypoints[0][0],  # north position
                            self.waypoints[0][1],  # east position
-                           -300,                  # down position
+                           -self.config["control"]["initial_altitude"],  # down position
                            velocity_init[0],      # north velocity
                            velocity_init[1],      # east velocity
                            0])                    # down velocity

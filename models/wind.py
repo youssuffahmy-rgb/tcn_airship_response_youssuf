@@ -79,7 +79,7 @@ class Wind:
     """
     def __init__(self, config):
         # Add random number of updrafts
-        self.n_updrafts = rng.integers(*config["updrafts"]["n"])
+        self.n_updrafts = rng.integers(*config["updrafts"]["n"], endpoint=True)
         self.updrafts = []
         updraft_positions = []
         for _ in range(self.n_updrafts):
