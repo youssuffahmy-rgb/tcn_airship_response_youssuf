@@ -152,8 +152,7 @@ class Glider:
 
     def step(self):
         """
-        Perform one Euler integration step with timestep dt. If the end of the path is reached,
-        False is returned, otherwise True.
+        Perform one Euler integration step. If the end of the path is reached, False is returned, otherwise True.
         """
         # Select waypoint for tracking
         self.update_waypoint_id()
@@ -165,7 +164,7 @@ class Glider:
         self.update_dynamics()
 
         # Integrate (Euler method)
-        self.x += self.config["simulation"]["dt"] * self.x_dot
+        self.x += self.config["simulation"]["dt_simulation"] * self.x_dot
 
         # Return to indicate that the end of the path has not been reached yet.
         return True

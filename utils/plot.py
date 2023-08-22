@@ -34,7 +34,7 @@ def plot_simulation_results(results, waypoints, wind, config, show_in_window=Tru
     ax_map.grid(True)
     ax_map.set_aspect('equal', adjustable='box')
     ax_map.plot(waypoints[:, 1], waypoints[:, 0], color="gray", linestyle="dashed")  # Plot the desired flight path
-    ax_map.plot(results["p_e"], results["p_n"], color="orange")  # Plot the actual flight path
+    ax_map.plot(results["p_e_gl"], results["p_n_gl"], color="orange")  # Plot the actual flight path
     for updraft in wind.updrafts:  # Plot the updrafts
         updraft_pos = tuple(np.flip(updraft.pos))  # Note that here the x-axis shows the east coordinate
         ax_map.add_patch(plt.Circle(updraft_pos, 0.33 * updraft.r, color='deepskyblue', fill=False))
@@ -60,7 +60,7 @@ def plot_simulation_results(results, waypoints, wind, config, show_in_window=Tru
     ax_altitude.set_title("Altitude")
     ax_altitude.set_xlabel("t [s]")
     ax_altitude.set_ylabel("altitude [m]")
-    ax_altitude.plot(results["t"], [-p_d for p_d in results["p_d"]], color="orange")
+    ax_altitude.plot(results["t"], [-p_d for p_d in results["p_d_gl"]], color="orange")
 
     # Save plot?
     if output_file_path:

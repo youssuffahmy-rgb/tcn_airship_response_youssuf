@@ -14,8 +14,8 @@ physics:
 
 # Control config
 control:
-    V_A_range: [5,15]  # Bounds of the continuous uniform distribution the initial air speed is sampled from [m/s]
-    alpha_cmd: 6  # Constant commanded angle of attack [deg]
+    V_A_range: [10, 10]  # Bounds of the continuous uniform distribution the initial air speed is sampled from [m/s]
+    alpha_cmd: 6.29  # Constant commanded angle of attack [deg]
     dist_switch_wp: 15  # Switch to next waypoint if distance to current waypoint is less than this value [m]
     k_chi: 1.5  # Gain for lateral controller
     phi_max: 45  # Max absolute roll angle [deg]
@@ -43,7 +43,9 @@ horizontal_wind:
 
 # Simulation parameters
 simulation:
-    dt: 0.02  # Sampling period [s]
+    dt_simulation: 0.02  # Sampling period of simulation [s]
     add_noise: True  # Add the noise specified below to the simulated measurements?
     noise_sd_w: 0.05  # Standard deviation of normally distributed noise for the updraft velocities
     noise_sd_l: 0.001 # Standard deviation of normally distributed noise for the roll moments induced by updrafts
+    dt_output_sequence: 0.1  # Sampling period of output sequences [s]
+    output_sequence_length: 7000  # Desired minimum sequence length. Shorter sequences are discarded. Longer sequences are truncated.

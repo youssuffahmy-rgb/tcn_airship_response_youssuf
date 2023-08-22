@@ -72,6 +72,12 @@ class Updraft:
             * np.exp(-(delta[0]**2 + delta[1]**2) / self.r**2) * np.cos(phi_glider) \
             * (np.cos(psi_glider) * delta[1] - np.sin(psi_glider) * delta[0])
 
+    def get_info(self):
+        """
+        Returns the properties of the updraft (position, strength, width).
+        """
+        return np.array((self.pos[0], self.pos[1], self.w, self.r))
+
 
 class Wind:
     """

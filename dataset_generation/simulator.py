@@ -8,13 +8,13 @@ class Simulator:
     """
     Class represents a simulator that simulates a glider in a wind field.
     """
-    _RESULT_NAMES = ("p_n",   # Position north
-                     "p_e",   # Position east
-                     "p_d",   # Position down
-                     "v_n",   # Velocity north
-                     "v_e",   # Velocity east
-                     "v_d",   # Velocity down
-                     "w_th",  # Velocity updraft
+    _RESULT_NAMES = ("p_n_gl",   # Position of glider north
+                     "p_e_gl",   # Position of glider east
+                     "p_d_gl",   # Position of glider down
+                     "v_n_gl",   # Velocity of glider north
+                     "v_e_gl",   # Velocity of glider east
+                     "v_d_gl",   # Velocity of glider down
+                     "w_th",  # Velocity of updraft
                      "L_th",  # Roll moment induced by Updraft
                      "t")     # Time
 
@@ -59,15 +59,15 @@ class Simulator:
                     induced_roll_moment_i += rng.normal(0, self.config["noise_sd_l"])
 
                 # Update time
-                t_i += self.config["dt"]
+                t_i += self.config["dt_simulation"]
 
                 # Update data lists
-                result["p_n"].append(position_i[0])   # Position north
-                result["p_e"].append(position_i[1])   # Position east
-                result["p_d"].append(position_i[2])   # Position down
-                result["v_n"].append(velocity_i[0])   # Velocity north
-                result["v_e"].append(velocity_i[1])   # Velocity east
-                result["v_d"].append(velocity_i[2])   # Velocity down
+                result["p_n_gl"].append(position_i[0])   # Position north
+                result["p_e_gl"].append(position_i[1])   # Position east
+                result["p_d_gl"].append(position_i[2])   # Position down
+                result["v_n_gl"].append(velocity_i[0])   # Velocity north
+                result["v_e_gl"].append(velocity_i[1])   # Velocity east
+                result["v_d_gl"].append(velocity_i[2])   # Velocity down
                 result["w_th"].append(updraft_velocity_i)     # Velocity updraft
                 result["L_th"].append(induced_roll_moment_i)  # Velocity down
                 result["t"].append(t_i)  # Time

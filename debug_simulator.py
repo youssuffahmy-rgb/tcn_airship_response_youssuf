@@ -1,4 +1,4 @@
-from dataset_generator.simulator import Simulator
+from dataset_generation.simulator import Simulator
 from utils import plot
 from models.glider import Glider
 from models.wind import Wind
@@ -8,27 +8,41 @@ import json
 
 # Settings
 CONFIG_FILE_PATH = "config/config_v0.yaml"
-WAYPOINTS_FILE_PATH = "dataset_generator/waypoints.json"
-RUNS = 2
+WAYPOINTS_FILE_PATH = "dataset_generation/waypoints.json"
+RUNS = 1
+SHOW_PLOTS = True
+MAX_STEPS = 35000  # Stop after this number of simulation steps
 
-# Load config file
-with open(CONFIG_FILE_PATH) as f:
-    config = yaml.safe_load(f)
 
-# Load waypoints
-with open(WAYPOINTS_FILE_PATH) as f:
-    waypoints_list = json.load(f)
-waypoints = np.array(waypoints_list)
+def main():
+    # Load config file
+    with open(CONFIG_FILE_PATH) as f:
+        config = yaml.safe_load(f)
 
-# Initialize simulator
-simulator = Simulator(config)
+    # Load waypoints
+    with open(WAYPOINTS_FILE_PATH) as f:
+        waypoints_list = json.load(f)
+    waypoints = np.array(waypoints_list)
 
-# Run simulation
-for _ in range(RUNS):
-    # Initialize models
-    wind = Wind(config)
-    glider = Glider(config, waypoints, wind.get_wind)
+    # Initialize simulator
+    simulator = Simulator(config)
 
-    results = simulator.simulate(glider, wind)
+    # Run simulation
+    for _ in range(RUNS):
+        # Initialize models
+        wind = Wind(config)
+        glider = Glider(config, waypoints, wind.get_wind)
 
-    plot.plot_simulation_results(results, waypoints, wind, config, output_file_path="simulation_result.pdf")
+        results = simulator.simulate(glider, wind)
+
+        if MAX_STEPS:
+            results = {k: l[:MAX_STEPS] for k, l in results.items()}
+
+        plot.plot_simulation_results(results, waypoints, wind, config,
+                                     show_in_window=SHOW_PLOTS, output_file_path="simulation_result.pdf")
+
+        print(f"Sequence length: {len(results['t'])/5}")
+
+
+if __name__ == '__main__':
+    main()
