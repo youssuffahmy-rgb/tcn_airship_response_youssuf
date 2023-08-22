@@ -12,7 +12,7 @@ import os
 CONFIG_FILE_PATH = "config/config_v0.yaml"
 WAYPOINTS_FILE_PATH = "dataset_generation/waypoints.json"
 INDEX_START = 0
-INDEX_END = 999
+INDEX_END = 2
 FEATURES_DIR = "dataset/v0/x"
 LABELS_DIR = "dataset/v0/y"
 
@@ -37,10 +37,8 @@ def main():
                          for i in range(INDEX_START, INDEX_END+1)]
 
     # Generate dataset using parallel computing
-    n_tasks = len(output_file_paths)
-    chunksize = np.ceil(n_tasks / (4 * os.cpu_count()))  # Inspired by source code of pool.map
     with Pool() as pool:
-        for _ in tqdm(pool.imap(data_generator.generate_data, output_file_paths, chunksize), total=n_tasks):
+        for _ in tqdm(pool.imap(data_generator.generate_data, output_file_paths), total=len(output_file_paths)):
             pass
 
 
