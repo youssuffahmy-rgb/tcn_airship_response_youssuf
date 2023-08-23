@@ -4,43 +4,65 @@ from models.glider import Glider
 from multiprocessing import Pool
 from tqdm import tqdm
 import numpy as np
+import argparse
 import yaml
 import json
 import os
 
-# Settings
-CONFIG_FILE_PATH = "config/config_v0.yaml"
-WAYPOINTS_FILE_PATH = "dataset_generation/waypoints.json"
-INDEX_START = 0
-INDEX_END = 2
-FEATURES_DIR = "dataset/v0/x"
-LABELS_DIR = "dataset/v0/y"
+def parse_args():
+    parser = argparse.ArgumentParser(description="Tool to generate a dataset for training a ML-based updraft estimator")
+    parser.add_argument("config",
+                        help="File path to a YAML file containing the config")
+    parser.add_argument("waypoints",
+                        help="File path to a JSON file containing a list of waypoints")
+    parser.add_argument("--output_dir", default="",
+                        help="Directory where the dataset is saved, default: in working directory")
+    parser.add_argument("--dataset_name", default="dataset",
+                        help="Name of the dataset, default: 'dataset'")
+    parser.add_argument("--index_start", type=int, default=0,
+                        help="Index of the first output dataset element, default: 0")
+    parser.add_argument("--index_end", type=int, default=10000,
+                        help="Index of the final output dataset element, index_end+1 - index_start defines the number "
+                             "of generated dataset elements, default: 10000")
+    return parser.parse_args()
 
 
-def main():
+def main(args):
+    # Check if indices are valid
+    assert args.index_start < args.index_end
+
     # Load config file
-    with open(CONFIG_FILE_PATH) as f:
+    with open(args.config) as f:
         config = yaml.safe_load(f)
 
     # Load waypoints
-    with open(WAYPOINTS_FILE_PATH) as f:
+    with open(args.waypoints) as f:
         waypoints_list = json.load(f)
     waypoints = np.array(waypoints_list)
 
     # Initialize data generator
     data_generator = DataGenerator(config, Wind, Glider, waypoints)
 
+    # Prepare directories
+    dir_x = os.path.join(args.output_dir, args.dataset_name, "x")
+    dir_y = os.path.join(args.output_dir, args.dataset_name, "y")
+    os.makedirs(dir_x, exist_ok=True)
+    os.makedirs(dir_y, exist_ok=True)
+
     # Create list of output file paths
-    assert INDEX_START < INDEX_END
-    output_file_paths = [{"x": os.path.join(FEATURES_DIR, f"{str(i)}.csv"),
-                          "y": os.path.join(LABELS_DIR, f"{str(i)}.csv")}
-                         for i in range(INDEX_START, INDEX_END+1)]
+    output_file_paths = [{"x": os.path.join(dir_x, f"{str(i)}.csv"),
+                          "y": os.path.join(dir_y, f"{str(i)}.csv")}
+                         for i in range(args.index_start, args.index_end+1)]
 
     # Generate dataset using parallel computing
+    print("Dataset generation started. Progress:")
     with Pool() as pool:
-        for _ in tqdm(pool.imap(data_generator.generate_data, output_file_paths), total=len(output_file_paths)):
+        for _ in tqdm(pool.imap(data_generator.generate_data, output_file_paths),
+                      total=len(output_file_paths), smoothing=0.0):
             pass
+    print("Dataset generation completed.")
 
 
 if __name__ == '__main__':
-    main()
+    args = parse_args()
+    main(args)

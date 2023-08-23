@@ -52,6 +52,7 @@ class DataGenerator:
             if (int(len(simulation_result["t"]) / self.steps_to_skip) >=
                     self.config["simulation"]["output_sequence_length"]):
                 break
+            print("Warning: Sequence was discarded since it was too short.")
 
         # Get label (updraft ground truth)
         y = -np.ones((1, 4 * self.n_updrafts_max))  # output padding with -1

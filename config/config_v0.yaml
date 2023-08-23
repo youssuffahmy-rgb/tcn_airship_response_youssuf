@@ -31,7 +31,7 @@ path:
 
 # Parameters for the updraft models
 updrafts:
-    n: [1, 5]  # Bounds of the discrete uniform distribution the number of updrafts is sampled from
+    n: [1, 3]  # Bounds of the discrete uniform distribution the number of updrafts is sampled from
     w_range: [2, 10]  # Bounds of the continuous uniform distribution the updraft strength values are sampled from [m/s]
     r_range: [50, 100]  # Bounds of the continuous uniform distribution the updraft width values are sampled from [m]
     pos_range: [[100, 900], [100, 900]] # Bounds of the continuous uniform distribution the updraft positions are sampled from (north, east) [m]
