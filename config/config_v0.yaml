@@ -49,3 +49,17 @@ simulation:
     noise_sd_l: 0.001 # Standard deviation of normally distributed noise for the roll moments induced by updrafts
     dt_output_sequence: 0.1  # Sampling period of output sequences [s]
     output_sequence_length: 7000  # Desired minimum sequence length. Shorter sequences are discarded. Longer sequences are truncated.
+
+# Min and max values used to normalize the training data and labels/predictions
+normalization:
+    output_range: [0, 1]  # Range of the data after normalization
+    training_data_range:
+        p_n_gl: [80, 905]     # Glider position north [m]
+        p_e_gl: [80, 925]     # Glider position east [m]
+        w_th: [-0.5, 10.5]    # Updraft velocity [m/s]
+        L_th: [-0.22, 0.22]   # Updraft width [Nm]
+    labels_and_predictions_range:
+        p_n_th: [100, 900]  # Glider position north [m]
+        p_e_th: [100, 900]  # Glider position east [m]
+        w_th: [2, 10]       # Updraft velocity [m/s]
+        r_th: [50, 100]     # Updraft width [Nm]

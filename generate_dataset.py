@@ -9,6 +9,7 @@ import yaml
 import json
 import os
 
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Tool to generate a dataset for training a ML-based updraft estimator")
     parser.add_argument("config",
@@ -19,6 +20,8 @@ def parse_args():
                         help="Directory where the dataset is saved, default: in working directory")
     parser.add_argument("--dataset_name", default="dataset",
                         help="Name of the dataset, default: 'dataset'")
+    parser.add_argument("--sub_folder", default="",
+                        help="Sub folder, e.g., for train/val/test splits, default: no sub folder")
     parser.add_argument("--index_start", type=int, default=0,
                         help="Index of the first output dataset element, default: 0")
     parser.add_argument("--index_end", type=int, default=10000,
@@ -44,8 +47,8 @@ def main(args):
     data_generator = DataGenerator(config, Wind, Glider, waypoints)
 
     # Prepare directories
-    dir_x = os.path.join(args.output_dir, args.dataset_name, "x")
-    dir_y = os.path.join(args.output_dir, args.dataset_name, "y")
+    dir_x = os.path.join(args.output_dir, args.dataset_name, args.sub_folder, "x")
+    dir_y = os.path.join(args.output_dir, args.dataset_name, args.sub_folder, "y")
     os.makedirs(dir_x, exist_ok=True)
     os.makedirs(dir_y, exist_ok=True)
 
@@ -58,7 +61,7 @@ def main(args):
     print("Dataset generation started. Progress:")
     with Pool() as pool:
         for _ in tqdm(pool.imap(data_generator.generate_data, output_file_paths),
-                      total=len(output_file_paths), smoothing=0.0):
+                      total=len(output_file_paths), smoothing=0.001):
             pass
     print("Dataset generation completed.")
 
