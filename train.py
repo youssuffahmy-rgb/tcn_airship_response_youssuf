@@ -11,13 +11,6 @@ from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
 
 # Settings:
-# TODO: Rewrite script as command line tool
-DIR_X_TRAIN = "dataset/v0/train/x"
-DIR_Y_TRAIN = "dataset/v0/train/y"
-DIR_X_VAL = "dataset/v0/val/x"
-DIR_Y_VAL = "dataset/v0/val/y"
-CONFIG = "config/config_v0.yaml"
-BATCH_SIZE = 32
 PRINT_UPDATES = False
 
 
@@ -126,9 +119,14 @@ def main(args):
 
     # Define loss function
     loss_fn = nn.MSELoss()
+    # TODO: Use loss function like loss=MSE(pred-y_1)*MSE(pred-y_2)*MSE(pred-y_3), where y_1 to y_3 are the different
+    #  correct labels that only vary in the order of the updrafts. If one multiplicand becomes zero, the others can be
+    #  large and it does not matter. Then I do not need the ordering in the labels anymore. Then only show the example
+    #  where the true value is the one that leads to the smallest MSE.
 
     # Set optimizer settings
     optimizer = torch.optim.Adam(model.parameters(), lr=config["training"]["lr"])
+    lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, config["training"]["lr_decay_step"], gamma=0.1)
 
     # Train and validate
     print("Training started. Progress:")
@@ -143,10 +141,22 @@ def main(args):
         # Send info to TensorBoard
         writer.add_scalar(f"Loss/train", loss_train, epoch)
         writer.add_scalar(f"Loss/val", loss_val, epoch)
+        writer.add_scalar(f"LR", lr_scheduler.get_last_lr()[0], epoch)
         writer.add_text(f"Examples/train",
                         f"True: {example_label_train}  \n Pred: {example_pred_train}", epoch)
         writer.add_text(f"Examples/val",
                         f"True: {example_label_val}  \n Pred: {example_pred_val}", epoch)
+
+        # Save checkpoint
+        if epoch % 25 == 0:
+            torch.save({'epoch': epoch,
+                        'model_state_dict': model.state_dict(),
+                        'optimizer_state_dict': optimizer.state_dict(),
+                        'scheduler_state_dict': lr_scheduler.state_dict(),
+                        'loss': loss_train},
+                       "latest_checkpoint.pth")
+
+        lr_scheduler.step()
 
     # Close TensorBoard writer
     writer.flush()
