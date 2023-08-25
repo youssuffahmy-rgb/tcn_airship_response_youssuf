@@ -131,6 +131,7 @@ def main(args):
     optimizer = torch.optim.Adam(model.parameters(), lr=config["training"]["lr"])
 
     # Train and validate
+    print("Training started. Progress:")
     for epoch in tqdm(range(config["training"]["epochs"])):
         if PRINT_UPDATES:
             print(f"\nEpoch {epoch + 1}\n-------------------------------")
@@ -153,6 +154,8 @@ def main(args):
 
     # Save model
     torch.save(model.state_dict(), "model.pth")
+
+    print("Training completed.")
 
 
 if __name__ == '__main__':
