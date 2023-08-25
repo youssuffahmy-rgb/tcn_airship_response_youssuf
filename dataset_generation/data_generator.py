@@ -55,7 +55,8 @@ class DataGenerator:
 
         # Get label (updraft ground truth)
         y = -np.ones((1, 4 * self.n_updrafts_max))  # output padding with -1
-        for i, updraft in enumerate(wind.updrafts):  # Fill label variable
+        updrafts_sorted = sorted(wind.updrafts, key=lambda u: u.w, reverse=True)  # Sort -> stronger updrafts first
+        for i, updraft in enumerate(updrafts_sorted):  # Fill label variable
             y[0, 4*i:4*i + 4] = updraft.get_info()
         y = pd.DataFrame(y, columns=self.column_names_labels)
 

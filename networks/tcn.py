@@ -12,8 +12,7 @@ class TCN(nn.Module):
         {"kernel_size": 10, "stride": 1, "padding": 0, "dilation": 1},
         {"kernel_size": 10, "stride": 2, "padding": 0, "dilation": 1},
         {"kernel_size": 10, "stride": 5, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 10, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 5, "padding": 0, "dilation": 1}
+        {"kernel_size": 10, "stride": 10, "padding": 0, "dilation": 1}
     )
     _INPUT_SEQUENCE_LENGTH = 7000
 

@@ -65,7 +65,7 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
     loss_train /= size
 
     if return_example:
-        return loss_train, pred, y
+        return loss_train, pred[0], y[0]
     else:
         return loss_train
 
@@ -87,7 +87,7 @@ def val_loop(dataloader, model, loss_fn, device, return_example=False):
     loss_val /= size
 
     if return_example:
-        return loss_val, pred, y
+        return loss_val, pred[0], y[0]
     else:
         return loss_val
 
@@ -135,15 +135,15 @@ def main(args):
         if PRINT_UPDATES:
             print(f"\nEpoch {epoch + 1}\n-------------------------------")
         loss_train, example_pred_train, example_label_train = train_loop(dataloader_train, model, loss_fn, optimizer,
-                                                                         return_example=True)
+                                                                         device, return_example=True)
         loss_val, example_pred_val, example_label_val = val_loop(dataloader_val, model, loss_fn,
-                                                                 return_example=True)
+                                                                 device, return_example=True)
 
         # Send info to TensorBoard
         writer.add_scalar(f"Loss/train", loss_train, epoch)
         writer.add_scalar(f"Loss/val", loss_val, epoch)
         writer.add_text(f"Examples/train",
-                        f"True: {example_pred_train}  \n Pred: {example_label_train}", epoch)
+                        f"True: {example_label_train}  \n Pred: {example_pred_train}", epoch)
         writer.add_text(f"Examples/val",
                         f"True: {example_label_val}  \n Pred: {example_pred_val}", epoch)
 

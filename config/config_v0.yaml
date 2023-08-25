@@ -3,7 +3,7 @@ training:
     experiment_name: v0  # e.g., version of config
     epochs: 100  # Number of training epochs
     lr: 0.001  # Learning rate
-    mini_batch_size: 32  # Size of mini batches
+    mini_batch_size: 256  # Size of mini batches
 
 # Parameters describing mass and aerodynamic properties of glider
 glider:
