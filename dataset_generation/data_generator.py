@@ -1,26 +1,26 @@
 from dataset_generation.simulator import Simulator
-from models.wind import Wind
-from models.glider import Glider
+from physics.wind import Wind
+from physics.glider import Glider
 import numpy as np
 import pandas as pd
 
 
 class DataGenerator:
     """
-    Class to generate the items of a dataset for thermal updraft detection according to the provided config, models,
+    Class to generate the items of a dataset for thermal updraft detection according to the provided config, physics,
     and waypoints.
     """
 
-    def __init__(self, config, wind_model, glider_model, waypoints):
+    def __init__(self, config, wind_physics_class, glider_physics_class, waypoints):
         """
         Initiates a DataGenerator that generates the items of a dataset for thermal updraft detection according to the
-        provided config, models, and waypoints.
+        provided config, physics, and waypoints.
         """
-        # Store config, models, and waypoints
+        # Store config, physics, and waypoints
         self.config = config
         self.waypoints = waypoints
-        self.wind_model = wind_model
-        self.glider_model = glider_model
+        self.wind_model = wind_physics_class
+        self.glider_model = glider_physics_class
 
         # Initialize simulator
         self.simulator = Simulator(config)
@@ -43,8 +43,8 @@ class DataGenerator:
         # Run new simulations until the required sequence length is obtained
         while True:
             # Initialize new wind field and glider instance
-            wind = Wind(self.config)
-            glider = Glider(self.config, self.waypoints, wind.get_wind)
+            wind = self.wind_model(self.config)
+            glider = self.glider_model(self.config, self.waypoints, wind.get_wind)
 
             # Simulate
             simulation_result = self.simulator.simulate(glider, wind)
@@ -52,7 +52,6 @@ class DataGenerator:
             if (int(len(simulation_result["t"]) / self.steps_to_skip) >=
                     self.config["simulation"]["output_sequence_length"]):
                 break
-            print("Warning: Sequence was discarded since it was too short.")
 
         # Get label (updraft ground truth)
         y = -np.ones((1, 4 * self.n_updrafts_max))  # output padding with -1

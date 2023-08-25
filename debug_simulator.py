@@ -1,7 +1,7 @@
 from dataset_generation.simulator import Simulator
 from utils import plot
-from models.glider import Glider
-from models.wind import Wind
+from physics.glider import Glider
+from physics.wind import Wind
 import numpy as np
 import yaml
 import json
@@ -29,7 +29,7 @@ def main():
 
     # Run simulation
     for _ in range(RUNS):
-        # Initialize models
+        # Initialize physics
         wind = Wind(config)
         glider = Glider(config, waypoints, wind.get_wind)
 

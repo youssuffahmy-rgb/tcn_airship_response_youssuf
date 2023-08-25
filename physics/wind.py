@@ -1,8 +1,5 @@
 import numpy as np
 
-# Initialize random number generator
-rng = np.random.default_rng()
-
 
 class Updraft:
     """
@@ -18,16 +15,19 @@ class Updraft:
         # Store config
         self.config = config
 
+        # Initialize random number generator
+        self.rng = np.random.default_rng()
+
         # Sample strength and width
-        self.w = rng.uniform(*self.config["updrafts"]["w_range"])
-        self.r = rng.uniform(*self.config["updrafts"]["r_range"])
+        self.w = self.rng.uniform(*self.config["updrafts"]["w_range"])
+        self.r = self.rng.uniform(*self.config["updrafts"]["r_range"])
 
         # Sample position. Optionally, ensure that minimum distance to existing updrafts is exceeded.
         self.pos_range = np.array(self.config["updrafts"]["pos_range"])
         if pos_existing_updrafts:
             self.pos = self.get_free_updraft_pos(pos_existing_updrafts)
         else:
-            self.pos = rng.uniform(self.pos_range[:, 0], self.pos_range[:, 1])
+            self.pos = self.rng.uniform(self.pos_range[:, 0], self.pos_range[:, 1])
 
     def get_free_updraft_pos(self, existing_positions):
         """
@@ -37,7 +37,7 @@ class Updraft:
             existing_positions = np.asarray(existing_positions)
 
         while True:
-            pos_candidate = rng.uniform(self.pos_range[:, 0], self.pos_range[:, 1])
+            pos_candidate = self.rng.uniform(self.pos_range[:, 0], self.pos_range[:, 1])
             distances = np.linalg.norm(existing_positions - pos_candidate, axis=1)
 
             if np.greater(distances, self.config["updrafts"]["dist_min"]).all():
@@ -84,8 +84,11 @@ class Wind:
     Class the represents a wind field.
     """
     def __init__(self, config):
+        # Initialize random number generator
+        self.rng = np.random.default_rng()
+
         # Add random number of updrafts
-        self.n_updrafts = rng.integers(*config["updrafts"]["n"], endpoint=True)
+        self.n_updrafts = self.rng.integers(*config["updrafts"]["n"], endpoint=True)
         self.updrafts = []
         updraft_positions = []
         for _ in range(self.n_updrafts):

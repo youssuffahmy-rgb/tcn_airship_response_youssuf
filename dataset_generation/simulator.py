@@ -1,8 +1,5 @@
 import numpy as np
 
-# Initialize random number generator
-rng = np.random.default_rng()
-
 
 class Simulator:
     """
@@ -23,6 +20,9 @@ class Simulator:
         Creates a new simulator that simulates a glider in a wind field.
         """
         self.config = config["simulation"]
+
+        # Initialize random number generator
+        self.rng = np.random.default_rng()
 
     def simulate(self, glider, wind):
         """
@@ -55,8 +55,8 @@ class Simulator:
 
                 # Add noise?
                 if self.config["add_noise"]:
-                    updraft_velocity_i += rng.normal(0, self.config["noise_sd_w"])
-                    induced_roll_moment_i += rng.normal(0, self.config["noise_sd_l"])
+                    updraft_velocity_i += self.rng.normal(0, self.config["noise_sd_w"])
+                    induced_roll_moment_i += self.rng.normal(0, self.config["noise_sd_l"])
 
                 # Update time
                 t_i += self.config["dt_simulation"]

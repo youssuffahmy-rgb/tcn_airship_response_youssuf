@@ -1,8 +1,14 @@
 from utils.data import UpdraftsDataset, Normalizer
+from networks.tcn import TCN
+import numpy as np
 import yaml
+import os
+import argparse
 import torch
-import torch.nn
+import torch.nn as nn
+from tqdm import tqdm
 from torch.utils.data import DataLoader
+from torch.utils.tensorboard import SummaryWriter
 
 # Settings:
 # TODO: Rewrite script as command line tool
@@ -11,22 +17,144 @@ DIR_Y_TRAIN = "dataset/v0/train/y"
 DIR_X_VAL = "dataset/v0/val/x"
 DIR_Y_VAL = "dataset/v0/val/y"
 CONFIG = "config/config_v0.yaml"
-BATCH_SIZE = 64
+BATCH_SIZE = 32
+PRINT_UPDATES = False
 
-# Load config
-with open(CONFIG) as f:
-    config = yaml.safe_load(f)
 
-# Init normalization
-normalizer = Normalizer(config)
+def parse_args():
+    parser = argparse.ArgumentParser(description="Tool to train a TCN-based updraft estimator")
+    parser.add_argument("config",
+                        help="File path to a YAML file containing the config")
+    parser.add_argument("dataset_dir",
+                        help="Directory where the dataset is stored")
+    parser.add_argument("--train_folder", default="train",
+                        help="Name of the folder in dataset_dir that contains the training data, default: 'train'")
+    parser.add_argument("--val_folder", default="val",
+                        help="Name of the folder in dataset_dir that contains the validation data, default: 'val'")
+    parser.add_argument("--x_folder", default="x",
+                        help="Name of the folders in dataset_dir/... that contain the features, default: 'x'")
+    parser.add_argument("--y_folder", default="y",
+                        help="Name of the folders in dataset_dir/... that contain the labels, default: 'y'")
+    parser.add_argument("--device", default=None,
+                        help="Device used for training, default: use GPU if available")
+    return parser.parse_args()
 
-# Configure dataset and dataloader
-data_train = UpdraftsDataset(DIR_X_TRAIN, DIR_Y_TRAIN, normalizer.normalize_x, normalizer.normalize_y)
-data_val = UpdraftsDataset(DIR_X_VAL, DIR_Y_VAL, normalizer.normalize_x, normalizer.normalize_y)
-dataloader_train = DataLoader(data_train, batch_size=BATCH_SIZE, shuffle=True)
-dataloader_val = DataLoader(data_val, batch_size=BATCH_SIZE, shuffle=True)
 
-train_features, train_labels = next(iter(dataloader_train))
+def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=False):
+    size = len(dataloader.dataset)
+    model.train()
+    loss_train = 0
+    for batch, (x, y) in enumerate(dataloader):
+        # Move data to device
+        x, y = x.float().to(device), y.float().to(device)
 
-# TODO: Finish code
-print("Done")
+        # Compute prediction and loss
+        pred = model(x)
+        loss = loss_fn(pred, y)
+        loss_train += loss * len(x)
+
+        # Backpropagation
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+        if batch % 100 == 0 and PRINT_UPDATES:
+            loss, current = loss.item(), (batch + 1) * len(x)
+            print(f"loss: {loss:>7f}  [{current:>5d}/{size:>5d}]")
+
+    loss_train /= size
+
+    if return_example:
+        return loss_train, pred, y
+    else:
+        return loss_train
+
+
+def val_loop(dataloader, model, loss_fn, device, return_example=False):
+    model.eval()
+    size = len(dataloader.dataset)
+    loss_val = 0
+    with torch.no_grad():
+        for x, y in dataloader:
+            # Move data to device
+            x, y = x.float().to(device), y.float().to(device)
+
+            # Compute prediction and loss
+            pred = model(x)
+            loss = loss_fn(pred, y)
+            loss_val += loss * len(x)
+
+    loss_val /= size
+
+    if return_example:
+        return loss_val, pred, y
+    else:
+        return loss_val
+
+
+def main(args):
+    # Set device for PyTorch
+    if args.device:
+        device = args.device
+    else:
+        device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")  # Use GPU if available
+
+    # Load config
+    with open(args.config) as f:
+        config = yaml.safe_load(f)
+
+    # Set writer for TensorBoard
+    writer = SummaryWriter(os.path.join(os.getcwd(), os.path.join("runs", f"{config['training']['experiment_name']}")))
+
+    # Init data normalization
+    normalizer = Normalizer(config)
+
+    # Configure dataset
+    data_train = UpdraftsDataset(os.path.join(args.dataset_dir, args.train_folder, args.x_folder),
+                                 os.path.join(args.dataset_dir, args.train_folder, args.y_folder),
+                                 normalizer.normalize_x, normalizer.normalize_y)
+    data_val = UpdraftsDataset(os.path.join(args.dataset_dir, args.val_folder, args.x_folder),
+                               os.path.join(args.dataset_dir, args.val_folder, args.y_folder),
+                               normalizer.normalize_x, normalizer.normalize_y)
+
+    # Configure dataloader
+    dataloader_train = DataLoader(data_train, batch_size=config["training"]["mini_batch_size"], shuffle=True)
+    dataloader_val = DataLoader(data_val, batch_size=config["training"]["mini_batch_size"])
+
+    # Configure network
+    model = TCN(config).to(device)
+
+    # Define loss function
+    loss_fn = nn.MSELoss()
+
+    # Set optimizer settings
+    optimizer = torch.optim.Adam(model.parameters(), lr=config["training"]["lr"])
+
+    # Train and validate
+    for epoch in tqdm(range(config["training"]["epochs"])):
+        if PRINT_UPDATES:
+            print(f"\nEpoch {epoch + 1}\n-------------------------------")
+        loss_train, example_pred_train, example_label_train = train_loop(dataloader_train, model, loss_fn, optimizer,
+                                                                         return_example=True)
+        loss_val, example_pred_val, example_label_val = val_loop(dataloader_val, model, loss_fn,
+                                                                 return_example=True)
+
+        # Send info to TensorBoard
+        writer.add_scalar(f"Loss/train", loss_train, epoch)
+        writer.add_scalar(f"Loss/val", loss_val, epoch)
+        writer.add_text(f"Examples/train",
+                        f"True: {example_pred_train}  \n Pred: {example_label_train}", epoch)
+        writer.add_text(f"Examples/val",
+                        f"True: {example_label_val}  \n Pred: {example_pred_val}", epoch)
+
+    # Close TensorBoard writer
+    writer.flush()
+    writer.close()
+
+    # Save model
+    torch.save(model.state_dict(), "model.pth")
+
+
+if __name__ == '__main__':
+    args = parse_args()
+    main(args)

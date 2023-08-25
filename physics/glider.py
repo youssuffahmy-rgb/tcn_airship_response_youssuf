@@ -1,8 +1,5 @@
 import numpy as np
 
-# Initialize random number generator
-rng = np.random.default_rng()
-
 
 class Glider:
     """
@@ -18,6 +15,9 @@ class Glider:
         self.config = config
         self.wind_fun = wind_fun
 
+        # Initialize random number generator
+        self.rng = np.random.default_rng()
+
         # Process waypoints info
         self.waypoints = waypoints
         self.waypoint_id_max = len(waypoints) - 1
@@ -29,7 +29,7 @@ class Glider:
         self.control = np.array([0, self.alpha_cmd])
 
         # Calc initial velocity that matches flight path
-        self.v_A_norm = rng.uniform(*self.config["control"]["V_A_range"])
+        self.v_A_norm = self.rng.uniform(*self.config["control"]["V_A_range"])
         vec_to_second_wp = self.waypoints[1]-self.waypoints[0]
         vec_to_second_wp = vec_to_second_wp/np.linalg.norm(vec_to_second_wp)  # Normalize to get unit vector
         velocity_init = vec_to_second_wp * self.v_A_norm

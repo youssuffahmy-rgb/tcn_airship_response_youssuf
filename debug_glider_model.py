@@ -1,5 +1,5 @@
-from models.glider import Glider
-from models.wind import Wind
+from physics.glider import Glider
+from physics.wind import Wind
 from utils import plot
 import numpy as np
 import yaml
@@ -20,7 +20,7 @@ def main():
         waypoints_list = json.load(f)
     waypoints = np.array(waypoints_list)
 
-    # Initialize models
+    # Initialize physics
     wind = Wind(config)
     glider = Glider(config, waypoints, wind.get_wind)
 

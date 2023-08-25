@@ -26,7 +26,12 @@ class Normalizer:
         return (x - self.min_x) / (self.max_x - self.min_x) * (self.u - self.l) + self.l
 
     def normalize_y(self, y):
-        return (y - self.min_y) / (self.max_y - self.min_y) * (self.u - self.l) + self.l
+        y = y[0]
+        indicies_to_norm = (y != -1).nonzero()  # Do not scale minus ones that mark that there are no more updrafts
+        y[indicies_to_norm] = ((y[indicies_to_norm] - self.min_y[indicies_to_norm]) /
+                               (self.max_y[indicies_to_norm] - self.min_y[indicies_to_norm]) *
+                               (self.u - self.l) + self.l)
+        return y
 
 
 class UpdraftsDataset(Dataset):
@@ -46,13 +51,21 @@ class UpdraftsDataset(Dataset):
         x = x.drop(columns=["t"])
         x = x.to_numpy()
         if self.x_transform:
-            x = self.x_transform(x)
+            try:
+                for t in self.x_transform:  # Multiple transform functions
+                    x = t(x)
+            except TypeError:  # Only one transform function
+                x = self.x_transform(x)
 
         # Load and process label (y)
         y_path = os.path.join(self.y_dir, f"{idx}.csv")
         y = pd.read_csv(y_path)
         y = y.to_numpy()
         if self.y_transform:
-            y = self.y_transform(y)
+            try:
+                for t in self.y_transform:  # Multiple transform functions
+                    y = t(y)
+            except TypeError:  # Only one transform function
+                y = self.y_transform(y)
 
         return x, y
