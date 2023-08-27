@@ -39,18 +39,21 @@ class TCN(nn.Module):
                 nn.Linear(self.config["obs_dim"], self.config["emb_dim"]),
                 nn.LayerNorm([self._INPUT_SEQUENCE_LENGTH, self.config["emb_dim"]],
                              elementwise_affine=self.config["elementwise_affine_transformation"]),
-                self.activation_fn
+                self.activation_fn,
+                Transpose()
             )
         elif self.config["normalization"] == "batch_norm":
             self.input_layer = nn.Sequential(
                 nn.Linear(self.config["obs_dim"], self.config["emb_dim"]),
+                Transpose(),
                 nn.BatchNorm1d(self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
                 self.activation_fn
                 )
         else:
             self.input_layer = nn.Sequential(
                 nn.Linear(self.config["obs_dim"], self.config["emb_dim"]),
-                self.activation_fn
+                self.activation_fn,
+                Transpose()
             )
 
         # Define conv layers
@@ -160,13 +163,19 @@ class TCN(nn.Module):
             output_length = self.calc_output_length(output_length, *conv_layer_parameter.values())
         return output_length
 
-    def forward(self, obs):
-        x = self.input_layer(obs)
-        x = x.transpose(1, 2)
+    def forward(self, x):
+        x = self.input_layer(x)
 
         for conv_layer in self.conv_layers:
             x = conv_layer(x)
 
         x = self.output_layer(x)
 
+        return x
+
+
+class Transpose(nn.Module):
+    @staticmethod
+    def forward(x):
+        x = x.transpose(1, 2)
         return x

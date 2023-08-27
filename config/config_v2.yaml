@@ -1,9 +1,9 @@
 # Training settings
 training:
-    experiment_name: v1  # e.g., version of config
-    epochs: 500  # Number of training epochs
+    experiment_name: v2  # e.g., version of config
+    epochs: 100  # Number of training epochs
     lr: 0.001  # Learning rate
-    lr_decay_step: 400  # Number of epochs before learning rate decays by factor 0.1
+    lr_decay_step: 80  # Number of epochs before learning rate decays by factor 0.1
     mini_batch_size: 64  # Size of mini batches
     weight_decay: 0.00001  # L2 regularization
     gradient_clipping: 10  # Perform gradient norm clipping?, False or value
