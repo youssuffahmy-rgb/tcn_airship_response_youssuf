@@ -33,7 +33,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=False):
+def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=False, gradient_clip=False):
     size = len(dataloader.dataset)
     model.train()
     loss_train = 0
@@ -49,6 +49,8 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
         # Backpropagation
         optimizer.zero_grad()
         loss.backward()
+        if gradient_clip:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), gradient_clip)
         optimizer.step()
 
         if batch % 100 == 0 and PRINT_UPDATES:
@@ -112,7 +114,7 @@ def main(args):
 
     # Configure dataloader
     dataloader_train = DataLoader(data_train, batch_size=config["training"]["mini_batch_size"], shuffle=True)
-    dataloader_val = DataLoader(data_val, batch_size=config["training"]["mini_batch_size"])
+    dataloader_val = DataLoader(data_val, batch_size=config["training"]["mini_batch_size"], shuffle=True)
 
     # Configure network
     model = TCN(config).to(device)
@@ -125,7 +127,7 @@ def main(args):
     #  where the true value is the one that leads to the smallest MSE.
 
     # Set optimizer settings
-    optimizer = torch.optim.Adam(model.parameters(), lr=config["training"]["lr"])
+    optimizer = torch.optim.Adam(model.parameters(), lr=config["training"]["lr"], weight_decay=config["training"]["weight_decay"])
     lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, config["training"]["lr_decay_step"], gamma=0.1)
 
     # Train and validate
@@ -134,7 +136,8 @@ def main(args):
         if PRINT_UPDATES:
             print(f"\nEpoch {epoch + 1}\n-------------------------------")
         loss_train, example_pred_train, example_label_train = train_loop(dataloader_train, model, loss_fn, optimizer,
-                                                                         device, return_example=True)
+                                                                         device, return_example=True,
+                                                                         gradient_clip=config["training"]["gradient_clipping"])
         loss_val, example_pred_val, example_label_val = val_loop(dataloader_val, model, loss_fn,
                                                                  device, return_example=True)
 

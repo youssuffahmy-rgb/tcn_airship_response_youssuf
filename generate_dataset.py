@@ -27,6 +27,8 @@ def parse_args():
     parser.add_argument("--index_end", type=int, default=10000,
                         help="Index of the final output dataset element, index_end+1 - index_start defines the number "
                              "of generated dataset elements, default: 10000")
+    parser.add_argument("--processes", type=int, default=os.cpu_count(),
+                        help="Number of processes, default: use all cpu cores")
     return parser.parse_args()
 
 
@@ -59,7 +61,7 @@ def main(args):
 
     # Generate dataset using parallel computing
     print("Dataset generation started. Progress:")
-    with Pool() as pool:
+    with Pool(args.processes) as pool:
         for _ in tqdm(pool.imap(data_generator.generate_data, output_file_paths),
                       total=len(output_file_paths), smoothing=0.001):
             pass
