@@ -28,6 +28,10 @@ def parse_args():
                         help="Name of the folders in dataset_dir/... that contain the features, default: 'x'")
     parser.add_argument("--y_folder", default="y",
                         help="Name of the folders in dataset_dir/... that contain the labels, default: 'y'")
+    parser.add_argument("--checkpoints_folder", default="checkpoints",
+                        help="Name of the folders where the checkpoints will be saved, default: 'checkpoints'")
+    parser.add_argument("--models_folder", default="models",
+                        help="Name of the folders where the models will be saved, default: 'models'")
     parser.add_argument("--device", default=None,
                         help="Device used for training, default: use GPU if available")
     return parser.parse_args()
@@ -157,7 +161,7 @@ def main(args):
                         'optimizer_state_dict': optimizer.state_dict(),
                         'scheduler_state_dict': lr_scheduler.state_dict(),
                         'loss': loss_train},
-                       "latest_checkpoint.pth")
+                       f"{args.checkpoints_folder}/latest_checkpoint_{config['training']['experiment_name']}.pth")
 
         lr_scheduler.step()
 
@@ -166,7 +170,7 @@ def main(args):
     writer.close()
 
     # Save model
-    torch.save(model.state_dict(), "model.pth")
+    torch.save(model.state_dict(), f"{args.models_folder}/model_{config['training']['experiment_name']}.pth")
 
     print("Training completed.")
 
