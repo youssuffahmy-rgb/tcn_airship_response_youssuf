@@ -11,8 +11,8 @@ class TCN(nn.Module):
     _CONV_LAYERS_PARAMETERS = (
         {"kernel_size": 10, "stride": 1, "padding": 0, "dilation": 1},
         {"kernel_size": 10, "stride": 2, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 5, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 10, "padding": 0, "dilation": 1},
+        {"kernel_size": 10, "stride": 4, "padding": 0, "dilation": 1},
+        {"kernel_size": 10, "stride": 8, "padding": 0, "dilation": 1},
         {"kernel_size": 10, "stride": 1, "padding": 0, "dilation": 1}
     )
     _INPUT_SEQUENCE_LENGTH = 7000
@@ -105,38 +105,38 @@ class TCN(nn.Module):
             if self.config["normalization"] == "batch_norm":
                 self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                                   nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                            seq_length_i * self.config["emb_dim"]),
-                                                  nn.BatchNorm1d(seq_length_i * self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
+                                                            4 * self.config["emb_dim"]),
+                                                  nn.BatchNorm1d(4 * self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
                                                   self.activation_fn,
-                                                  nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                            self.config["emb_dim"]),
-                                                  nn.BatchNorm1d(self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
+                                                  nn.Linear(4 * self.config["emb_dim"],
+                                                            4 * self.config["emb_dim"]),
+                                                  nn.BatchNorm1d(4 * self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
                                                   self.activation_fn,
-                                                  nn.Linear(self.config["emb_dim"], self.config["out_dim"]))
-            elif self.config["normalization" == "layer_norm"]:
+                                                  nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
+            elif self.config["normalization"] == "layer_norm":
                 self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                                   nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                            seq_length_i * self.config["emb_dim"]),
-                                                  nn.LayerNorm(seq_length_i * self.config["emb_dim"],
+                                                            4 * self.config["emb_dim"]),
+                                                  nn.LayerNorm(4 * self.config["emb_dim"],
                                                                elementwise_affine=self.config[
                                                                    "elementwise_affine_transformation"]),
                                                   self.activation_fn,
-                                                  nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                            self.config["emb_dim"]),
-                                                  nn.LayerNorm(self.config["emb_dim"],
+                                                  nn.Linear(4 * self.config["emb_dim"],
+                                                            4 * self.config["emb_dim"]),
+                                                  nn.LayerNorm(4 * self.config["emb_dim"],
                                                                elementwise_affine=self.config[
                                                                    "elementwise_affine_transformation"]),
                                                   self.activation_fn,
-                                                  nn.Linear(self.config["emb_dim"], self.config["out_dim"]))
+                                                  nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
         elif self.config["deeper"]:
             self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                               nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                        seq_length_i * self.config["emb_dim"]),
+                                                        4 * self.config["emb_dim"]),
                                               self.activation_fn,
-                                              nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                        self.config["emb_dim"]),
+                                              nn.Linear(4 * self.config["emb_dim"],
+                                                        4 * self.config["emb_dim"]),
                                               self.activation_fn,
-                                              nn.Linear(self.config["emb_dim"], self.config["out_dim"]))
+                                              nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
         else:
             self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                               nn.Linear(seq_length_i * self.config["emb_dim"], self.config["out_dim"]))

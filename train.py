@@ -1,4 +1,5 @@
 from utils.data import UpdraftsDataset, Normalizer
+from utils.training import ArbitraryOrderMSE
 from networks.tcn import TCN
 import numpy as np
 import yaml
@@ -124,15 +125,33 @@ def main(args):
     model = TCN(config).to(device)
 
     # Define loss function
-    loss_fn = nn.MSELoss()
-    # TODO: Use loss function like loss=MSE(pred-y_1)*MSE(pred-y_2)*MSE(pred-y_3), where y_1 to y_3 are the different
+    if config["training"]["loss_fn"] == "ordered":
+        loss_fn = nn.MSELoss()
+    elif config["training"]["loss_fn"] == "arbitrary_order":
+        loss_fn = ArbitraryOrderMSE(config["updrafts"]["n"][1])
+    else:
+        raise RuntimeError("Invalid config for loss function selection.")
+
+    #  Use loss function like loss=MSE(pred-y_1)*MSE(pred-y_2)*MSE(pred-y_3), where y_1 to y_3 are the different
     #  correct labels that only vary in the order of the updrafts. If one multiplicand becomes zero, the others can be
     #  large and it does not matter. Then I do not need the ordering in the labels anymore. Then only show the example
     #  where the true value is the one that leads to the smallest MSE.
 
     # Set optimizer settings
-    optimizer = torch.optim.Adam(model.parameters(), lr=config["training"]["lr"], weight_decay=config["training"]["weight_decay"])
-    lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, config["training"]["lr_decay_step"], gamma=0.1)
+    if config["training"]["optimizer"] == "adam":
+        optimizer = torch.optim.Adam(model.parameters(),
+                                     lr=config["training"]["lr"],
+                                     weight_decay=config["training"]["weight_decay"])
+    elif config["training"]["optimizer"] == "sgd":
+        optimizer = torch.optim.SGD(model.parameters(),
+                                    lr=config["training"]["lr"],
+                                    weight_decay=config["training"]["weight_decay"],
+                                    momentum=0.9,
+                                    nesterov=True)
+    else:
+        raise RuntimeError("Invalid config for optimizer selection.")
+
+    lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, config["training"]["lr_decay_steps"], gamma=0.1)
 
     # Train and validate
     print("Training started. Progress:")
@@ -155,7 +174,7 @@ def main(args):
                         f"True: {example_label_val}  \n Pred: {example_pred_val}", epoch)
 
         # Save checkpoint
-        if epoch % 25 == 0:
+        if epoch % 5 == 0:
             torch.save({'epoch': epoch,
                         'model_state_dict': model.state_dict(),
                         'optimizer_state_dict': optimizer.state_dict(),
