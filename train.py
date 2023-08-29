@@ -145,7 +145,6 @@ def main(args):
                                     nesterov=True)
     else:
         raise RuntimeError("Invalid config for optimizer selection.")
-
     lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, config["training"]["lr_decay_steps"], gamma=0.1)
 
     # Train and validate
