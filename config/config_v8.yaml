@@ -1,6 +1,6 @@
 # Training settings
 training:
-    experiment_name: v7  # e.g., version of config
+    experiment_name: v8  # e.g., version of config
     epochs: 100  # Number of training epochs
     mini_batch_size: 64  # Size of mini batches
     loss_fn: ordered  # "ordered" or "arbitrary_order"

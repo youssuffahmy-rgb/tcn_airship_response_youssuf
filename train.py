@@ -132,11 +132,6 @@ def main(args):
     else:
         raise RuntimeError("Invalid config for loss function selection.")
 
-    #  Use loss function like loss=MSE(pred-y_1)*MSE(pred-y_2)*MSE(pred-y_3), where y_1 to y_3 are the different
-    #  correct labels that only vary in the order of the updrafts. If one multiplicand becomes zero, the others can be
-    #  large and it does not matter. Then I do not need the ordering in the labels anymore. Then only show the example
-    #  where the true value is the one that leads to the smallest MSE.
-
     # Set optimizer settings
     if config["training"]["optimizer"] == "adam":
         optimizer = torch.optim.Adam(model.parameters(),
