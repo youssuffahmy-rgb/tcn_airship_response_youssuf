@@ -8,20 +8,22 @@ class TCN(nn.Module):
     A Temporal Convolutional Neural Network (TCN) to process a time series of 7000 measurements.
     """
 
-    _CONV_LAYERS_PARAMETERS = (
-        {"kernel_size": 10, "stride": 1, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 2, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 4, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 8, "padding": 0, "dilation": 1},
-        {"kernel_size": 10, "stride": 1, "padding": 0, "dilation": 1}
-    )
-    _INPUT_SEQUENCE_LENGTH = 7000
-
     def __init__(self, config):
         super().__init__()
 
         # Load config relevant to the network initialization
         self.config = config["network"]
+        self.sequence_length = config["simulation"]["output_sequence_length"]
+
+        # Parameters of convolutional layers
+        self.conv_layers_parameters = (
+            {"in_channels": self.config["obs_dim"], "out_channels": self.config["emb_dim"], "kernel_size":  1, "stride": 1, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 10, "stride": 1, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 10, "stride": 2, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 10, "stride": 4, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 10, "stride": 8, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 10, "stride": 1, "padding": 0, "dilation": 1}
+        )
 
         # Set activation function
         if self.config["activation"] == "relu":
@@ -33,87 +35,34 @@ class TCN(nn.Module):
         else:
             raise RuntimeError(f"activation function must be 'relu' or 'leaky_relu', not {config['activation']}")
 
-        # Define input layer
-        if self.config["normalization"] == "layer_norm":
-            self.input_layer = nn.Sequential(
-                nn.Linear(self.config["obs_dim"], self.config["emb_dim"]),
-                nn.LayerNorm([self._INPUT_SEQUENCE_LENGTH, self.config["emb_dim"]],
-                             elementwise_affine=self.config["elementwise_affine_transformation"]),
-                self.activation_fn,
-                Transpose()
-            )
-        elif self.config["normalization"] == "batch_norm":
-            self.input_layer = nn.Sequential(
-                nn.Linear(self.config["obs_dim"], self.config["emb_dim"]),
-                Transpose(),
-                nn.BatchNorm1d(self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
-                self.activation_fn
-                )
-        else:
-            self.input_layer = nn.Sequential(
-                nn.Linear(self.config["obs_dim"], self.config["emb_dim"]),
-                self.activation_fn,
-                Transpose()
-            )
-
         # Define conv layers
         self.conv_layers = nn.ModuleList()
-        seq_length_i = self._INPUT_SEQUENCE_LENGTH
-        for conv_layer_parameter in self._CONV_LAYERS_PARAMETERS:
-            seq_length_i = self.calc_output_length(seq_length_i,
-                                                   conv_layer_parameter["kernel_size"],
-                                                   stride=conv_layer_parameter["stride"],
-                                                   padding=conv_layer_parameter["padding"],
-                                                   dilation=conv_layer_parameter["dilation"])
+        seq_length_i = self.sequence_length
+        for conv_layer_parameters in self.conv_layers_parameters:
+            seq_length_i = self.calc_output_length(seq_length_i, *list(conv_layer_parameters.values())[2:])
 
             if self.config["normalization"] == "layer_norm":
                 self.conv_layers.append(nn.Sequential(
-                    nn.Conv1d(self.config["emb_dim"],
-                              self.config["emb_dim"],
-                              conv_layer_parameter["kernel_size"],
-                              stride=conv_layer_parameter["stride"],
-                              padding=conv_layer_parameter["padding"],
-                              dilation=conv_layer_parameter["dilation"]),
+                    nn.Conv1d(**conv_layer_parameters),
                     nn.LayerNorm([self.config["emb_dim"], seq_length_i],
                                  elementwise_affine=self.config["elementwise_affine_transformation"]),
                     self.activation_fn
                 ))
             elif self.config["normalization"] == "batch_norm":
                 self.conv_layers.append(nn.Sequential(
-                    nn.Conv1d(self.config["emb_dim"],
-                              self.config["emb_dim"],
-                              conv_layer_parameter["kernel_size"],
-                              stride=conv_layer_parameter["stride"],
-                              padding=conv_layer_parameter["padding"],
-                              dilation=conv_layer_parameter["dilation"]),
+                    nn.Conv1d(**conv_layer_parameters),
                     nn.BatchNorm1d(self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
                     self.activation_fn
                 ))
             else:
                 self.conv_layers.append(nn.Sequential(
-                    nn.Conv1d(self.config["emb_dim"],
-                              self.config["emb_dim"],
-                              conv_layer_parameter["kernel_size"],
-                              stride=conv_layer_parameter["stride"],
-                              padding=conv_layer_parameter["padding"],
-                              dilation=conv_layer_parameter["dilation"]),
+                    nn.Conv1d(**conv_layer_parameters),
                     self.activation_fn
                 ))
 
         # Define output layer
-        if self.config["normalization"] and self.config["deeper"]:
-            if self.config["normalization"] == "batch_norm":
-                self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
-                                                  nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                            4 * self.config["emb_dim"]),
-                                                  nn.BatchNorm1d(4 * self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
-                                                  self.activation_fn,
-                                                  nn.Linear(4 * self.config["emb_dim"],
-                                                            4 * self.config["emb_dim"]),
-                                                  nn.BatchNorm1d(4 * self.config["emb_dim"], affine=self.config["elementwise_affine_transformation"]),
-                                                  self.activation_fn,
-                                                  nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
-            elif self.config["normalization"] == "layer_norm":
+        if self.config["normalization"]:
+            if self.config["normalization"] == "layer_norm":
                 self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                                   nn.Linear(seq_length_i * self.config["emb_dim"],
                                                             4 * self.config["emb_dim"]),
@@ -128,7 +77,22 @@ class TCN(nn.Module):
                                                                    "elementwise_affine_transformation"]),
                                                   self.activation_fn,
                                                   nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
-        elif self.config["deeper"]:
+            elif self.config["normalization"] == "batch_norm":
+                self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
+                                                  nn.Linear(seq_length_i * self.config["emb_dim"],
+                                                            4 * self.config["emb_dim"]),
+                                                  nn.BatchNorm1d(4 * self.config["emb_dim"],
+                                                                 affine=self.config["elementwise_affine_transformation"]),
+                                                  self.activation_fn,
+                                                  nn.Linear(4 * self.config["emb_dim"],
+                                                            4 * self.config["emb_dim"]),
+                                                  nn.BatchNorm1d(4 * self.config["emb_dim"],
+                                                                 affine=self.config["elementwise_affine_transformation"]),
+                                                  self.activation_fn,
+                                                  nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
+            else:
+                raise RuntimeError("Invalid normalization config.")
+        else:
             self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                               nn.Linear(seq_length_i * self.config["emb_dim"],
                                                         4 * self.config["emb_dim"]),
@@ -137,9 +101,6 @@ class TCN(nn.Module):
                                                         4 * self.config["emb_dim"]),
                                               self.activation_fn,
                                               nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
-        else:
-            self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
-                                              nn.Linear(seq_length_i * self.config["emb_dim"], self.config["out_dim"]))
 
         # Initialize weights
         if self.config["init_weights_normal"]:
@@ -158,24 +119,15 @@ class TCN(nn.Module):
         return math.floor((input_length + 2 * padding - dilation * (kernel_size - 1) - 1) / stride + 1)
 
     def get_output_length_after_conv_layers(self):
-        output_length = self._INPUT_SEQUENCE_LENGTH
-        for conv_layer_parameter in self._CONV_LAYERS_PARAMETERS:
-            output_length = self.calc_output_length(output_length, *conv_layer_parameter.values())
+        output_length = self.sequence_length
+        for conv_layer_parameter in self.conv_layers_parameters:
+            output_length = self.calc_output_length(output_length, *list(conv_layer_parameter.values())[2:])
         return output_length
 
     def forward(self, x):
-        x = self.input_layer(x)
-
         for conv_layer in self.conv_layers:
             x = conv_layer(x)
 
         x = self.output_layer(x)
 
-        return x
-
-
-class Transpose(nn.Module):
-    @staticmethod
-    def forward(x):
-        x = x.transpose(1, 2)
         return x

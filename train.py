@@ -112,10 +112,10 @@ def main(args):
     # Configure dataset
     data_train = UpdraftsDataset(os.path.join(args.dataset_dir, args.train_folder, args.x_folder),
                                  os.path.join(args.dataset_dir, args.train_folder, args.y_folder),
-                                 normalizer.normalize_x, normalizer.normalize_y)
+                                 (normalizer.normalize_x, np.transpose), normalizer.normalize_y)
     data_val = UpdraftsDataset(os.path.join(args.dataset_dir, args.val_folder, args.x_folder),
                                os.path.join(args.dataset_dir, args.val_folder, args.y_folder),
-                               normalizer.normalize_x, normalizer.normalize_y)
+                               (normalizer.normalize_x, np.transpose), normalizer.normalize_y)
 
     # Configure dataloader
     dataloader_train = DataLoader(data_train, batch_size=config["training"]["mini_batch_size"], shuffle=True)
@@ -146,7 +146,7 @@ def main(args):
         optimizer = torch.optim.SGD(model.parameters(),
                                     lr=config["training"]["lr"],
                                     weight_decay=config["training"]["weight_decay"],
-                                    momentum=0.9,
+                                    momentum=config["training"]["momentum"],
                                     nesterov=True)
     else:
         raise RuntimeError("Invalid config for optimizer selection.")
