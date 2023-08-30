@@ -65,12 +65,12 @@ class TCN(nn.Module):
             if self.config["normalization"] == "layer_norm":
                 self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                                   nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                            4 * self.config["emb_dim"]),
-                                                  nn.LayerNorm(4 * self.config["emb_dim"],
+                                                            8 * self.config["emb_dim"]),
+                                                  nn.LayerNorm(8 * self.config["emb_dim"],
                                                                elementwise_affine=self.config[
                                                                    "elementwise_affine_transformation"]),
                                                   self.activation_fn,
-                                                  nn.Linear(4 * self.config["emb_dim"],
+                                                  nn.Linear(8 * self.config["emb_dim"],
                                                             4 * self.config["emb_dim"]),
                                                   nn.LayerNorm(4 * self.config["emb_dim"],
                                                                elementwise_affine=self.config[
@@ -80,11 +80,11 @@ class TCN(nn.Module):
             elif self.config["normalization"] == "batch_norm":
                 self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                                   nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                            4 * self.config["emb_dim"]),
-                                                  nn.BatchNorm1d(4 * self.config["emb_dim"],
+                                                            8 * self.config["emb_dim"]),
+                                                  nn.BatchNorm1d(8 * self.config["emb_dim"],
                                                                  affine=self.config["elementwise_affine_transformation"]),
                                                   self.activation_fn,
-                                                  nn.Linear(4 * self.config["emb_dim"],
+                                                  nn.Linear(8 * self.config["emb_dim"],
                                                             4 * self.config["emb_dim"]),
                                                   nn.BatchNorm1d(4 * self.config["emb_dim"],
                                                                  affine=self.config["elementwise_affine_transformation"]),
@@ -95,9 +95,9 @@ class TCN(nn.Module):
         else:
             self.output_layer = nn.Sequential(nn.Flatten(start_dim=1),
                                               nn.Linear(seq_length_i * self.config["emb_dim"],
-                                                        4 * self.config["emb_dim"]),
+                                                        8 * self.config["emb_dim"]),
                                               self.activation_fn,
-                                              nn.Linear(4 * self.config["emb_dim"],
+                                              nn.Linear(8 * self.config["emb_dim"],
                                                         4 * self.config["emb_dim"]),
                                               self.activation_fn,
                                               nn.Linear(4 * self.config["emb_dim"], self.config["out_dim"]))
