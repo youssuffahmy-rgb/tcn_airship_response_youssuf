@@ -180,11 +180,15 @@ def main(args):
         # Send info to TensorBoard
         writer.add_scalar(f"Loss/train", loss_train, epoch)
         writer.add_scalar(f"Loss/val", loss_val, epoch)
-        writer.add_scalar(f"Learning Rate", lr_scheduler.get_last_lr()[0], epoch)
-        for i in range(config["updrafts"]["n"][1]):
-            writer.add_scalar(f"MSE (Val)/updraft {i}", mse_per_updraft[i], epoch)
+        writer.add_scalar(f"LR", lr_scheduler.get_last_lr()[0], epoch)
+        for i in range(1, config["updrafts"]["n"][1]+1, 1):
+            for k in range(1, config["updrafts"]["n"][1]+1, 1):
+                if mse_per_updraft[i][k] == 0:
+                    continue
+                else:
+                    writer.add_scalar(f"MSE (val, {k} updraft(s)/updraft {i}", mse_per_updraft[i][k], epoch)
         for i, p in enumerate(UPDRAFT_PROPERTIES):
-            writer.add_scalar(f"MAE (Val)/{p}", mae_per_property[i], epoch)
+            writer.add_scalar(f"MAE per Property (val, 1st updraft)/{p}", mae_per_property[i], epoch)
         writer.add_text(f"Examples/train",
                         f"True: {example_label_train}  \n Pred: {example_pred_train}", epoch)
         writer.add_text(f"Examples/val",
