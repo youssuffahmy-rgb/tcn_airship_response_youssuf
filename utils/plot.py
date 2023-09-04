@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
 import matplotlib.gridspec as gridspec
 from matplotlib.ticker import FormatStrFormatter
 
@@ -61,6 +62,65 @@ def plot_simulation_results(results, waypoints, wind, config, show_in_window=Tru
     ax_altitude.set_xlabel("t [s]")
     ax_altitude.set_ylabel("altitude [m]")
     ax_altitude.plot(results["t"], [-p_d for p_d in results["p_d_gl"]], color="orange")
+
+    # Save plot?
+    if output_file_path:
+        plt.savefig(output_file_path)
+
+    # Show plot?
+    if show_in_window:
+        plt.show()
+
+
+def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True, output_file_path=None):
+    """
+    Plots the interference results. If an output file path is provided, the plot will be saved.
+    """
+    # Prepare plot
+    fig = plt.figure("Interference Results", constrained_layout=True)
+    fig.suptitle(f"Interference Results")
+    grid = gridspec.GridSpec(nrows=1, ncols=1, figure=fig)
+    ax_map = fig.add_subplot(grid[0, 0])
+
+    # Plot the desired flight path, the actual flight path, and the updrafts
+    north_min, north_max = 0, config["path"]["field_size"][0] + 100
+    east_min, east_max = 0, config["path"]["field_size"][1]
+    ax_map.set_title("Map")
+    ax_map.set_xlim(east_min, east_max)
+    ax_map.set_xticks(np.arange(east_min, east_max, step=100))
+    ax_map.set_xlabel("east [m]")
+    ax_map.set_ylim(north_min, north_max)
+    ax_map.set_yticks(np.arange(north_min, north_max, step=100))
+    ax_map.set_ylabel("north [m]")
+    ax_map.grid(True)
+    ax_map.set_aspect('equal', adjustable='box')
+    ax_map.plot(waypoints[:, 1], waypoints[:, 0], color="gray", linestyle="dashed")  # Plot the desired flight path
+    ax_map.plot(x[:, 1], x[:, 0], color="orange")  # Plot the actual flight path
+
+    # Plot the true updrafts
+    y = y.reshape(config["updrafts"]["n"][1], 4)
+    for i in range(config["updrafts"]["n"][1]):
+        updraft = y[i, :]
+        updraft_pos = tuple(np.flip(updraft[0:2]))  # Note that here the x-axis shows the east coordinate
+        ax_map.add_patch(plt.Circle(updraft_pos, 0.33 * updraft[3], color='deepskyblue', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, 0.66 * updraft[3], color='skyblue', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, updraft[3], color='lightskyblue', fill=False))
+
+    pred = pred.reshape(config["updrafts"]["n"][1], 4)
+    for i in range(config["updrafts"]["n"][1]):
+        updraft = pred[i, :]
+        updraft_pos = tuple(np.flip(updraft[0:2]))  # Note that here the x-axis shows the east coordinate
+        ax_map.add_patch(plt.Circle(updraft_pos, 0.33 * updraft[3], color='deeppink', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, 0.66 * updraft[3], color='hotpink', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, updraft[3], color='pink', fill=False))
+
+    # Create legend
+    patch_path_desired = mpatches.Patch(color='gray', label='Desired flight path')
+    patch_path_actual = mpatches.Patch(color='orange', label='Actual flight path')
+    patch_updraft_true = mpatches.Patch(color='deepskyblue', label='True updraft')
+    patch_updraft_pred = mpatches.Patch(color='deeppink', label='Predicted updraft')
+
+    ax_map.legend(handles=[patch_path_desired, patch_path_actual, patch_updraft_true, patch_updraft_pred])
 
     # Save plot?
     if output_file_path:

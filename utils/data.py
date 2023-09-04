@@ -25,12 +25,21 @@ class Normalizer:
     def normalize_x(self, x):
         return (x - self.min_x) / (self.max_x - self.min_x) * (self.u - self.l) + self.l
 
+    def unnormalize_x(self, x):
+        return (x - self.l) / (self.u - self.l) * (self.max_x - self.min_x) + self.min_x
+
     def normalize_y(self, y):
         y = y[0]
         indicies_to_norm = (y != -1).nonzero()  # Do not scale minus ones that mark that there are no more updrafts
         y[indicies_to_norm] = ((y[indicies_to_norm] - self.min_y[indicies_to_norm]) /
                                (self.max_y[indicies_to_norm] - self.min_y[indicies_to_norm]) *
                                (self.u - self.l) + self.l)
+        return y
+
+    def unnormalize_y(self, y):
+        y = y[0]
+        indicies_to_unnorm = (y > -0.5).nonzero()  # Do not scale minus ones that mark that there are no more updrafts
+        y[indicies_to_unnorm] = (y[indicies_to_unnorm] - self.l) / (self.u - self.l) * (self.max_y[indicies_to_unnorm] - self.min_y[indicies_to_unnorm]) + self.min_y[indicies_to_unnorm]
         return y
 
 

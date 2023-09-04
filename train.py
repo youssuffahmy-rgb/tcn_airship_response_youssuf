@@ -1,5 +1,6 @@
 from utils.data import UpdraftsDataset, Normalizer
 from utils.training import ArbitraryOrderMSE
+from utils.analysis import calc_mse_per_updraft, calc_mae_per_property
 from networks.tcn import TCN
 import numpy as np
 import yaml
@@ -13,7 +14,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 # Settings:
 PRINT_UPDATES = False
-
+UPDRAFT_PROPERTIES = ("p_n", "p_e", "w", "r")
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Tool to train a TCN-based updraft estimator")
@@ -70,10 +71,14 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
         return loss_train
 
 
-def val_loop(dataloader, model, loss_fn, device, return_example=False):
+def val_loop(dataloader, model, loss_fn, device, return_example=False, return_data=False):
     model.eval()
     size = len(dataloader.dataset)
     loss_val = 0
+
+    if return_data:
+        preds = None
+        labels = None
     with torch.no_grad():
         for x, y in dataloader:
             # Move data to device
@@ -84,12 +89,22 @@ def val_loop(dataloader, model, loss_fn, device, return_example=False):
             loss = loss_fn(pred, y)
             loss_val += loss * len(x)
 
+            # Compute detailed loss
+            if return_data:
+                if preds is None:
+                    preds = pred
+                    labels = y
+                else:
+                    preds = torch.cat((preds, pred), 0)
+                    labels = torch.cat((labels, y), 0)
     loss_val /= size
 
+    output = (loss_val, )
     if return_example:
-        return loss_val, pred[0], y[0]
-    else:
-        return loss_val
+        output += (pred[0], y[0])
+    if return_data:
+        output += (preds, labels)
+    return output
 
 
 def main(args):
@@ -155,17 +170,27 @@ def main(args):
         loss_train, example_pred_train, example_label_train = train_loop(dataloader_train, model, loss_fn, optimizer,
                                                                          device, return_example=True,
                                                                          gradient_clip=config["training"]["gradient_clipping"])
-        loss_val, example_pred_val, example_label_val = val_loop(dataloader_val, model, loss_fn,
-                                                                 device, return_example=True)
+        loss_val, example_pred_val, example_label_val, preds, labels = val_loop(dataloader_val, model, loss_fn,
+                                                                              device, return_example=True, return_data=True)
+
+        preds, labels = preds.cpu().numpy(), labels.cpu().numpy()
+        mse_per_updraft = calc_mse_per_updraft(preds, labels, normalizer, config["updrafts"]["n"][1])
+        mae_per_property = calc_mae_per_property(preds, labels, normalizer)
 
         # Send info to TensorBoard
         writer.add_scalar(f"Loss/train", loss_train, epoch)
         writer.add_scalar(f"Loss/val", loss_val, epoch)
-        writer.add_scalar(f"LR", lr_scheduler.get_last_lr()[0], epoch)
+        writer.add_scalar(f"Learning Rate", lr_scheduler.get_last_lr()[0], epoch)
+        for i in range(config["updrafts"]["n"][1]):
+            writer.add_scalar(f"MSE (Val)/updraft {i}", mse_per_updraft[i], epoch)
+        for i, p in enumerate(UPDRAFT_PROPERTIES):
+            writer.add_scalar(f"MAE (Val)/{p}", mae_per_property[i], epoch)
         writer.add_text(f"Examples/train",
                         f"True: {example_label_train}  \n Pred: {example_pred_train}", epoch)
         writer.add_text(f"Examples/val",
                         f"True: {example_label_val}  \n Pred: {example_pred_val}", epoch)
+
+        # TODO: Add RMSE for unnormalized predictions of individual properties, first, second, and third updraft
 
         # Save checkpoint
         if epoch % 5 == 0:
