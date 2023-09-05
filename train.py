@@ -1,4 +1,4 @@
-from utils.data import UpdraftsDataset, Normalizer
+from utils.data import UpdraftsDataset, Normalizer, remove_roll_moment
 from utils.training import ArbitraryOrderMSE
 from utils.analysis import calc_mse_per_updraft, calc_mae_per_property
 from networks.tcn import TCN
@@ -16,12 +16,13 @@ from torch.utils.tensorboard import SummaryWriter
 PRINT_UPDATES = False
 UPDRAFT_PROPERTIES = ("p_n", "p_e", "w", "r")
 
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Tool to train a TCN-based updraft estimator")
     parser.add_argument("config",
                         help="File path to a YAML file containing the config")
-    parser.add_argument("dataset_dir",
-                        help="Directory where the dataset is stored")
+    parser.add_argument("--dataset_dir", default=None,
+                        help="Directory where the dataset is stored, default: Use directory specified in config")
     parser.add_argument("--train_folder", default="train",
                         help="Name of the folder in dataset_dir that contains the training data, default: 'train'")
     parser.add_argument("--val_folder", default="val",
@@ -125,12 +126,17 @@ def main(args):
     normalizer = Normalizer(config)
 
     # Configure dataset
-    data_train = UpdraftsDataset(os.path.join(args.dataset_dir, args.train_folder, args.x_folder),
-                                 os.path.join(args.dataset_dir, args.train_folder, args.y_folder),
-                                 (normalizer.normalize_x, np.transpose), normalizer.normalize_y)
-    data_val = UpdraftsDataset(os.path.join(args.dataset_dir, args.val_folder, args.x_folder),
-                               os.path.join(args.dataset_dir, args.val_folder, args.y_folder),
-                               (normalizer.normalize_x, np.transpose), normalizer.normalize_y)
+    if config["training"]["use_roll_moment_data"]:
+        x_transform_functions = (normalizer.normalize_x, np.transpose)
+    else:
+        x_transform_functions = (normalizer.normalize_x, remove_roll_moment, np.transpose)
+    dataset_dir = args.dataset_dir if args.dataset_dir is not None else config["training"]["dataset_dir"]
+    data_train = UpdraftsDataset(os.path.join(dataset_dir, args.train_folder, args.x_folder),
+                                 os.path.join(dataset_dir, args.train_folder, args.y_folder),
+                                 x_transform_functions, normalizer.normalize_y)
+    data_val = UpdraftsDataset(os.path.join(dataset_dir, args.val_folder, args.x_folder),
+                               os.path.join(dataset_dir, args.val_folder, args.y_folder),
+                               x_transform_functions, normalizer.normalize_y)
 
     # Configure dataloader
     dataloader_train = DataLoader(data_train, batch_size=config["training"]["mini_batch_size"], shuffle=True)

@@ -78,3 +78,7 @@ class UpdraftsDataset(Dataset):
                 y = self.y_transform(y)
 
         return x, y
+
+
+def remove_roll_moment(x):
+    return x[:, :-1]
