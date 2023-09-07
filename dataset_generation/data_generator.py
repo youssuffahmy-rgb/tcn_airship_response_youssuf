@@ -3,7 +3,7 @@ from physics.wind import Wind
 from physics.glider import Glider
 import numpy as np
 import pandas as pd
-
+import random
 
 class DataGenerator:
     """
@@ -11,7 +11,7 @@ class DataGenerator:
     and waypoints.
     """
 
-    def __init__(self, config, wind_physics_class, glider_physics_class, waypoints):
+    def __init__(self, config, wind_physics_class, glider_physics_class, waypoints, path_transformations=None):
         """
         Initiates a DataGenerator that generates the items of a dataset for thermal updraft detection according to the
         provided config, physics, and waypoints.
@@ -19,6 +19,7 @@ class DataGenerator:
         # Store config, physics, and waypoints
         self.config = config
         self.waypoints = waypoints
+        self.path_transformations = path_transformations
         self.wind_model = wind_physics_class
         self.glider_model = glider_physics_class
 
@@ -42,9 +43,18 @@ class DataGenerator:
         """
         # Run new simulations until the required sequence length is obtained
         while True:
+            # Prepare waypoints
+            waypoints = self.waypoints
+            applied_transformations = []
+            if self.path_transformations is not None:
+                for path_transformation in self.path_transformations:
+                    if random.choice([True, False]):
+                        waypoints = path_transformation(waypoints)
+                        applied_transformations.append(path_transformation.__name__)
+
             # Initialize new wind field and glider instance
             wind = self.wind_model(self.config)
-            glider = self.glider_model(self.config, self.waypoints, wind.get_wind)
+            glider = self.glider_model(self.config, waypoints, wind.get_wind)
 
             # Simulate
             simulation_result = self.simulator.simulate(glider, wind)
@@ -68,6 +78,10 @@ class DataGenerator:
         x = x.reset_index(drop=True)  # Reset index after resampling
         x = x[:self.config["simulation"]["output_sequence_length"]]  # Truncate too long sequences
 
+        # Get info
+        info = pd.Series(applied_transformations+[wind.n_updrafts])
+
         # Save to csv files
         y.to_csv(output_file_paths["y"], index=False, float_format='%.4E')
         x.to_csv(output_file_paths["x"], index=False, float_format='%.4E')
+        info.to_csv(output_file_paths["info"], index=False, header=False)

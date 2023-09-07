@@ -5,7 +5,7 @@ import yaml
 
 # Settings
 CONFIG_FILE_PATH = "config/config_v0.yaml"
-WAYPOINTS_FILE_PATH = "dataset_generation/waypoints.json"
+WAYPOINTS_FILE_PATH = "dataset_generation/waypoints_debug.json"
 
 
 def main():
@@ -17,11 +17,13 @@ def main():
     path_gen = PathGenerator(config)
     waypoints = path_gen.get_waypoints()
 
-    # Save waypoints
-    PathGenerator.save_waypoints_list_as_json_file(waypoints, WAYPOINTS_FILE_PATH)
+    # Transform
+    #waypoints = PathGenerator.rotate_90_deg(waypoints)
+    #waypoints = PathGenerator.flip_vertically(waypoints)
+    #waypoints = PathGenerator.flip_horizontally(waypoints)
 
-    # Convert waypoint lists to numpy array
-    waypoints = np.asarray(waypoints)
+    # Save waypoints
+    PathGenerator.save_waypoints_as_json_file(waypoints, WAYPOINTS_FILE_PATH)
 
     # Set plot settings
     north_min, north_max = 0, config["path"]["field_size"][0]
@@ -38,6 +40,8 @@ def main():
 
     # Plot waypoints
     plt.plot(waypoints[:, 1], waypoints[:, 0])
+    plt.plot(waypoints[0, 1], waypoints[0, 0], "og")
+    plt.plot(waypoints[-1, 1], waypoints[-1, 0], "or")
     plt.show()
 
 

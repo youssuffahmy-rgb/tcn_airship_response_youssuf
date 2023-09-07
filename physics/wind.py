@@ -89,6 +89,8 @@ class Wind:
 
         # Add random number of updrafts
         self.n_updrafts = self.rng.integers(*config["updrafts"]["n"], endpoint=True)
+        self.n_updrafts = self.rng.choice(np.arange(config["updrafts"]["n"][0], config["updrafts"]["n"][1]+1),
+                                          p=config["updrafts"]["probs_n"])
         self.updrafts = []
         updraft_positions = []
         for _ in range(self.n_updrafts):

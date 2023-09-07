@@ -1,5 +1,7 @@
 import json
 
+import numpy as np
+
 
 class PathGenerator:
     """Class to generate paths according to a given config file."""
@@ -69,10 +71,28 @@ class PathGenerator:
             # Remember last coordinates
             north_last, east_last = north_new, east_new
 
-        return waypoints
+        return np.array(waypoints)
 
     @staticmethod
-    def save_waypoints_list_as_json_file(waypoints_list, filepath):
+    def rotate_90_deg(waypoints):
+        waypoints_rotated = waypoints.copy()
+        waypoints_rotated = np.fliplr(waypoints_rotated)
+        return waypoints_rotated
+
+    @staticmethod
+    def flip_horizontally(waypoints):
+        waypoints_flipped = waypoints.copy()
+        waypoints_flipped[:, 1] = -waypoints_flipped[:, 1] + 1000
+        return waypoints_flipped
+
+    @staticmethod
+    def flip_vertically(waypoints):
+        waypoints_flipped = waypoints.copy()
+        waypoints_flipped[:, 0] = -waypoints_flipped[:, 0] + 1000
+        return waypoints_flipped
+
+    @staticmethod
+    def save_waypoints_as_json_file(waypoints, filepath):
         """Saves a list of lists with waypoints to a JSON file."""
         with open(filepath, 'w') as f:
-            json.dump(waypoints_list, f)
+            json.dump(waypoints.tolist(), f)

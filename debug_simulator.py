@@ -8,7 +8,7 @@ import json
 
 # Settings
 CONFIG_FILE_PATH = "config/config_v0.yaml"
-WAYPOINTS_FILE_PATH = "dataset_generation/waypoints.json"
+WAYPOINTS_FILE_PATH = "dataset_generation/waypoints_debug.json"
 RUNS = 1
 SHOW_PLOTS = True
 MAX_STEPS = 35000  # Stop after this number of simulation steps
