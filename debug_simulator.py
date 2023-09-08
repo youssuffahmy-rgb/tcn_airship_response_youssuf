@@ -7,7 +7,7 @@ import yaml
 import json
 
 # Settings
-CONFIG_FILE_PATH = "config/config_v0.yaml"
+CONFIG_FILE_PATH = "config/config_debug.yaml"
 WAYPOINTS_FILE_PATH = "dataset_generation/waypoints_debug.json"
 RUNS = 1
 SHOW_PLOTS = True

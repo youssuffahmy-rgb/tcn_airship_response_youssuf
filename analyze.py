@@ -1,5 +1,5 @@
 from utils.plot import plot_interference_results
-from utils.data import UpdraftsDataset, Normalizer
+from utils.data import UpdraftsDataset, Normalizer, remove_roll_moment
 from networks.tcn import TCN
 import torch
 from torch.utils.data import DataLoader
@@ -7,17 +7,19 @@ import yaml
 import numpy as np
 import os
 import json
+import pandas as pd
 
 # Settings:
-CONFIG_PATH = "config/config_v10.yaml"
+CONFIG_PATH = "config/config_v14.yaml"
 WAYPOINTS_PATH = "dataset_generation/waypoints.json"
-MODEL_PATH = "models/model_v10.pth"
+MODEL_PATH = "models/model_v14.pth"
 DATASET_DIR = "dataset/v0"
-TEST_FOLDER = "test"
+TEST_FOLDER = "test_pf"
 X_FOLDER = "x"
 Y_FOLDER = "y"
 SHUFFLE = True
-
+IGNORE_ROLL_MOMENT = True
+REAL_WORLD_DATA = "dataset/real_world_data.csv"  # or None if it should not be used
 
 # Set device for PyTorch
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")  # Use GPU if available
@@ -33,13 +35,44 @@ with open(WAYPOINTS_PATH) as f:
 # Init data normalization
 normalizer = Normalizer(config)
 
-# Configure dataset
-data_test = UpdraftsDataset(os.path.join(DATASET_DIR, TEST_FOLDER, X_FOLDER),
-                            os.path.join(DATASET_DIR, TEST_FOLDER, Y_FOLDER),
-                            (normalizer.normalize_x, np.transpose), normalizer.normalize_y)
+if REAL_WORLD_DATA is None:
+    # Configure dataset
+    if IGNORE_ROLL_MOMENT:
+        x_transforms = (normalizer.normalize_x, remove_roll_moment, np.transpose)
+    else:
+        x_transforms = (normalizer.normalize_x, np.transpose)
+    data_test = UpdraftsDataset(os.path.join(DATASET_DIR, TEST_FOLDER, X_FOLDER),
+                                os.path.join(DATASET_DIR, TEST_FOLDER, Y_FOLDER),
+                                x_transforms, normalizer.normalize_y)
 
-# Configure dataloader
-dataloader_test = DataLoader(data_test, batch_size=1, shuffle=SHUFFLE)
+    # Configure dataloader
+    dataloader_test = DataLoader(data_test, batch_size=1, shuffle=SHUFFLE)
+
+    # Load a datapoint
+    x, y = next(iter(dataloader_test))
+
+    # Move data to device
+    x, y = x.float().to(device), y.float().to(device)
+else:
+    x_orig = pd.read_csv(REAL_WORLD_DATA)
+    x_orig = x_orig.drop(columns=["t"])
+    x_orig = x_orig.to_numpy()
+    zeros = np.zeros((len(x_orig),1))
+    x_orig = np.hstack((x_orig, zeros))
+    x = normalizer.normalize_x(x_orig)
+    x = remove_roll_moment(x)
+    x = x.T
+    x = torch.Tensor(x).float().to(device)
+    x = torch.unsqueeze(x, 0)
+
+    y = np.array((100,200, 50, 3, 300, 400, 50, 3, -1, -1, -1, -1))
+    y = y[None, :]
+    y = normalizer.normalize_y(y)
+    y = torch.Tensor(y).float().to(device)
+    y = torch.unsqueeze(y, 0)
+
+
+
 
 # Configure network
 model = TCN(config).to(device)
@@ -48,17 +81,16 @@ model.eval()
 
 # Get prediction
 with torch.no_grad():
-    x, y = next(iter(dataloader_test))
-    # Move data to device
-    x, y = x.float().to(device), y.float().to(device)
-
-    # Compute prediction and loss
+    # Compute prediction
     pred = model(x)
 
-x = x.cpu().numpy()
-x = np.squeeze(x)
-x = np.transpose(x)
-x = normalizer.unnormalize_x(x)
+if REAL_WORLD_DATA:
+    x = x_orig
+else:
+    x = x.cpu().numpy()
+    x = np.squeeze(x)
+    x = np.transpose(x)
+    x = normalizer.unnormalize_x(x)
 
 y = y.cpu().numpy()
 y = normalizer.unnormalize_y(y)

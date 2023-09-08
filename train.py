@@ -1,3 +1,5 @@
+import json
+
 from utils.data import UpdraftsDataset, Normalizer, remove_roll_moment
 from utils.training import ArbitraryOrderMSE
 from utils.analysis import calc_mse_per_updraft, calc_mae_per_property
@@ -32,9 +34,11 @@ def parse_args():
     parser.add_argument("--y_folder", default="y",
                         help="Name of the folders in dataset_dir/... that contain the labels, default: 'y'")
     parser.add_argument("--checkpoints_folder", default="checkpoints",
-                        help="Name of the folders where the checkpoints will be saved, default: 'checkpoints'")
+                        help="Name of the folder where the checkpoints will be saved, default: 'checkpoints'")
+    parser.add_argument("--loss_data_folder", default="loss_data",
+                        help="Name of the folder where the loss data will be saved, default: 'loss_data'")
     parser.add_argument("--models_folder", default="models",
-                        help="Name of the folders where the models will be saved, default: 'models'")
+                        help="Name of the folder where the models will be saved, default: 'models'")
     parser.add_argument("--device", default=None,
                         help="Device used for training, default: use GPU if available")
     return parser.parse_args()
@@ -170,6 +174,7 @@ def main(args):
 
     # Train and validate
     print("Training started. Progress:")
+    loss_list = {"train": [], "val": []}
     for epoch in tqdm(range(config["training"]["epochs"])):
         if PRINT_UPDATES:
             print(f"\nEpoch {epoch + 1}\n-------------------------------")
@@ -179,6 +184,8 @@ def main(args):
         loss_val, example_pred_val, example_label_val, preds, labels = val_loop(dataloader_val, model, loss_fn,
                                                                               device, return_example=True, return_data=True)
 
+        loss_list["train"].append(loss_train.item())
+        loss_list["val"].append(loss_val.item())
         preds, labels = preds.cpu().numpy(), labels.cpu().numpy()
         mse_per_updraft = calc_mse_per_updraft(preds, labels, normalizer, config["updrafts"]["n"][1])
         mae_per_property = calc_mae_per_property(preds, labels, normalizer)
@@ -211,6 +218,11 @@ def main(args):
                         'loss': loss_train},
                        f"{args.checkpoints_folder}/latest_checkpoint_{config['training']['experiment_name']}.pth")
 
+            # Save loss file
+            with open(os.path.join(args.loss_data_folder, f"loss_{config['training']['experiment_name']}.json"),
+                      "w") as f:
+                json.dump(loss_list, f)
+
         lr_scheduler.step()
 
     # Close TensorBoard writer
@@ -219,6 +231,10 @@ def main(args):
 
     # Save model
     torch.save(model.state_dict(), f"{args.models_folder}/model_{config['training']['experiment_name']}.pth")
+
+    # Save loss file
+    with open(os.path.join(args.loss_data_folder, f"loss_{config['training']['experiment_name']}.json"), "w") as f:
+        json.dump(loss_list, f)
 
     print("Training completed.")
 
