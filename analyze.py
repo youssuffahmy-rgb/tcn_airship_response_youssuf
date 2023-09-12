@@ -9,21 +9,17 @@ import os
 import json
 import pandas as pd
 
-DARK_BLUE = "#00519E"
-LIGHT_BLUE = "#00BEFF"
-ORANGE = "#FFC000"
-GREEN = "#009051"
 
 # Settings:
-CONFIG_PATH = "config/config_v17.yaml"
+CONFIG_PATH = "config/config_v18.yaml"
 WAYPOINTS_PATH = "dataset_generation/waypoints.json"
-MODEL_PATH = "models/model_v17.pth"
+MODEL_PATH = "models/model_v18.pth"
 DATASET_DIR = "dataset/v3"
 TEST_FOLDER = "test_pf"
 X_FOLDER = "x"
 Y_FOLDER = "y"
 SHUFFLE = True
-IGNORE_ROLL_MOMENT = True
+IGNORE_ROLL_MOMENT = False
 REAL_WORLD_DATA = None #"dataset/real_world_data.csv"  # or None if it should not be used
 
 # Set device for PyTorch

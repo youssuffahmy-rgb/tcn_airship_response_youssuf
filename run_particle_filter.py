@@ -36,24 +36,6 @@ def run_particle_filter(filepath):
 def main():
     file_paths = [os.path.join(DATA_DIR, filename) for filename in os.listdir(DATA_DIR)]
 
-    # Configure dataset
-    if IGNORE_ROLL_MOMENT:
-        x_transforms = (normalizer.normalize_x, remove_roll_moment, np.transpose)
-    else:
-        x_transforms = (normalizer.normalize_x, np.transpose)
-    data_test = UpdraftsDataset(os.path.join(DATASET_DIR, TEST_FOLDER, X_FOLDER),
-                                os.path.join(DATASET_DIR, TEST_FOLDER, Y_FOLDER),
-                                x_transforms, normalizer.normalize_y)
-
-    # Configure dataloader
-    dataloader_test = DataLoader(data_test, batch_size=1, shuffle=SHUFFLE)
-
-    # Load a datapoint
-    x, y = next(iter(dataloader_test))
-
-    # Move data to device
-    x, y = x.float().to(device), y.float().to(device)
-
     # Run particle filter using parallel computing
     print("Started. Progress:")
     with Pool(N_PROCESSES) as pool:

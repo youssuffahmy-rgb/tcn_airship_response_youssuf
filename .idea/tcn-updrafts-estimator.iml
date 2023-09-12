@@ -4,6 +4,7 @@
     <content url="file://$MODULE_DIR$">
       <excludeFolder url="file://$MODULE_DIR$/dataset" />
       <excludeFolder url="file://$MODULE_DIR$/runs" />
+      <excludeFolder url="file://$MODULE_DIR$/pf_estimates" />
     </content>
     <orderEntry type="jdk" jdkName="tcn-updrafts-estimator" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />

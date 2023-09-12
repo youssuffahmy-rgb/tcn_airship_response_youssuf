@@ -10,22 +10,23 @@ import json
 import yaml
 import torch
 
-
 # Settings:
 UPDRAFT_PROPERTIES = ("p_n", "p_e", "w", "r")
+OUTPUT_PATH = "mae_tests/test_3updrafts_2_v18"
 CONFIG_PATH = "config/config_v18.yaml"
 MODEL_PATH = "models/model_v18.pth"
 DATASET_DIR = "dataset/v3"
-DATASET_SUB_FOLDER = "test_pf"
+DATASET_SUB_FOLDER = "test"
 ESTIMATES_PF_DIR = "pf_estimates"
 X_FOLDER = "x"
 Y_FOLDER = "y"
 IGNORE_ROLL_MOMENT = False
+N_DECIMALS = 3
 TEST_TCN = True
-TEST_PF = True
+TEST_PF = False
 # Only test cases with specific number of updrafts and examine a specific updraft number
-N_UPDRAFTS = 1
-UPDRAFT_NO = None
+N_UPDRAFTS = 3
+UPDRAFT_NO = 2  # 0, 1, or 2
 
 # Set device for PyTorch
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")  # Use GPU if available
@@ -40,7 +41,7 @@ def calc_mae_pf(estimate, true, n_updrafts_max=3, n_updraft_properties=4):
     wrong_number = False
     n_updrafts_true = np.count_nonzero(true[:, 0] != -1)
     n_updrafts_estimate = np.count_nonzero(estimate[:, 0] != 0)
-    if n_updrafts_estimate != n_updrafts_true and n_updrafts_estimate <= 3:
+    if n_updrafts_estimate != n_updrafts_true:
         wrong_number = True
     n_matches = min(n_updrafts_true, n_updrafts_estimate)
     if n_matches == 0:
@@ -209,7 +210,7 @@ def main():
             # Store MAEs
             if mae_tcn is not None:
                 for p in UPDRAFT_PROPERTIES:
-                        mae_tcn_total[p] += mae_tcn[p]
+                    mae_tcn_total[p] += mae_tcn[p]
                 n_tcn_total += 1
             wrong_n_tcn_total += wrong_n_tcn
 
@@ -217,14 +218,14 @@ def main():
     result = {"n_total": len(filenames), "n_examined": n_examined}
     if TEST_PF:
         for p in UPDRAFT_PROPERTIES:
-            mae_pf_total[p] /= n_pf_total
+            mae_pf_total[p] = np.round(mae_pf_total[p]/n_pf_total, N_DECIMALS)
         result["pf"] = {"mae": mae_pf_total, "wrong_n": wrong_n_pf_total, "n_total": n_pf_total},
     if TEST_TCN:
         for p in UPDRAFT_PROPERTIES:
-            mae_tcn_total[p] /= n_tcn_total
+            mae_tcn_total[p] = np.round(mae_tcn_total[p]/n_tcn_total, N_DECIMALS)
         result["tcn"] = {"mae": mae_tcn_total, "wrong_n": wrong_n_tcn_total, "n_total": n_tcn_total},
 
-    with open("results_mae_test.json", "w") as f:
+    with open(OUTPUT_PATH, "w") as f:
         json.dump(result, f)
 
 

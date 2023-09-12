@@ -4,6 +4,11 @@ import matplotlib.patches as mpatches
 import matplotlib.gridspec as gridspec
 from matplotlib.ticker import FormatStrFormatter
 
+DARK_BLUE = "#00519E"
+LIGHT_BLUE = "#00BEFF"
+ORANGE = "#FFC000"
+GREEN = "#009051"
+
 
 def plot_simulation_results(results, waypoints, wind, config, show_in_window=True, output_file_path=None):
     """
@@ -96,7 +101,7 @@ def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True
     ax_map.set_aspect('equal', adjustable='box')
     if waypoints is not None:
         ax_map.plot(waypoints[:, 1], waypoints[:, 0], color="gray", linestyle="dashed")  # Plot the desired flight path
-    ax_map.plot(x[:, 1], x[:, 0], color="orange")  # Plot the actual flight path
+    ax_map.plot(x[:, 1], x[:, 0], color=ORANGE)  # Plot the actual flight path
 
     # Plot the true updrafts
     y = y.reshape(config["updrafts"]["n"][1], 4)
