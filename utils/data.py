@@ -28,12 +28,11 @@ class Normalizer:
     def unnormalize_x(self, x):
         includes_roll_moment = False if x.shape[1] == 3 else True
         if includes_roll_moment:
-            columns_to_unnorm = (0, 1, 2, 3)
+            columns_to_unnorm = np.array((0, 1, 2, 3))
         else:
-            columns_to_unnorm = (0, 1, 2)
+            columns_to_unnorm = np.array((0, 1, 2))
 
-        return (x[:, columns_to_unnorm] - self.l) / (self.u - self.l) * (self.max_x[:, columns_to_unnorm] - self.min_x[:, columns_to_unnorm]) + self.min_x[:, columns_to_unnorm]
-
+        return (x[:, columns_to_unnorm] - self.l) / (self.u - self.l) * (self.max_x[columns_to_unnorm] - self.min_x[columns_to_unnorm]) + self.min_x[columns_to_unnorm]
 
     def normalize_y(self, y):
         y = y[0]

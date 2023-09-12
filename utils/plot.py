@@ -83,14 +83,14 @@ def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True
     """
     # Prepare plot
     fig = plt.figure("Interference Results", constrained_layout=True)
-    fig.suptitle(f"Interference Results")
+    #fig.suptitle(f"Interference Results")
     grid = gridspec.GridSpec(nrows=1, ncols=1, figure=fig)
     ax_map = fig.add_subplot(grid[0, 0])
 
     # Plot the desired flight path, the actual flight path, and the updrafts
     north_min, north_max = 0, config["path"]["field_size"][0] + 100
     east_min, east_max = 0, config["path"]["field_size"][1]
-    ax_map.set_title("Map")
+    #ax_map.set_title("Map")
     ax_map.set_xlim(east_min, east_max)
     ax_map.set_xticks(np.arange(east_min, east_max, step=100))
     ax_map.set_xlabel("east [m]")
@@ -101,14 +101,14 @@ def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True
     ax_map.set_aspect('equal', adjustable='box')
     if waypoints is not None:
         ax_map.plot(waypoints[:, 1], waypoints[:, 0], color="gray", linestyle="dashed")  # Plot the desired flight path
-    ax_map.plot(x[:, 1], x[:, 0], color=ORANGE)  # Plot the actual flight path
+    ax_map.plot(x[:, 1], x[:, 0], color=DARK_BLUE)  # Plot the actual flight path
 
     # Plot the true updrafts
     y = y.reshape(config["updrafts"]["n"][1], 4)
     for i in range(config["updrafts"]["n"][1]):
         updraft = y[i, :]
         updraft_pos = tuple(np.flip(updraft[0:2]))  # Note that here the x-axis shows the east coordinate
-        ax_map.add_patch(plt.Circle(updraft_pos, 0.33 * updraft[3], color='deepskyblue', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, 0.33 * updraft[3], color=LIGHT_BLUE, fill=False))
         ax_map.add_patch(plt.Circle(updraft_pos, 0.66 * updraft[3], color='skyblue', fill=False))
         ax_map.add_patch(plt.Circle(updraft_pos, updraft[3], color='lightskyblue', fill=False))
 
@@ -116,16 +116,16 @@ def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True
     for i in range(config["updrafts"]["n"][1]):
         updraft = pred[i, :]
         updraft_pos = tuple(np.flip(updraft[0:2]))  # Note that here the x-axis shows the east coordinate
-        ax_map.add_patch(plt.Circle(updraft_pos, 0.33 * updraft[3], color='deeppink', fill=False))
-        ax_map.add_patch(plt.Circle(updraft_pos, 0.66 * updraft[3], color='hotpink', fill=False))
-        ax_map.add_patch(plt.Circle(updraft_pos, updraft[3], color='pink', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, 0.33 * updraft[3], color='darkorange', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, 0.66 * updraft[3], color='orange', fill=False))
+        ax_map.add_patch(plt.Circle(updraft_pos, updraft[3], color='bisque', fill=False))
 
     # Create legend
     if waypoints is not None:
         patch_path_desired = mpatches.Patch(color='gray', label='Desired flight path')
-    patch_path_actual = mpatches.Patch(color='orange', label='Actual flight path')
-    patch_updraft_true = mpatches.Patch(color='deepskyblue', label='True updraft')
-    patch_updraft_pred = mpatches.Patch(color='deeppink', label='Predicted updraft')
+    patch_path_actual = mpatches.Patch(color=DARK_BLUE, label='Flight path')
+    patch_updraft_true = mpatches.Patch(color=LIGHT_BLUE, label='True updraft')
+    patch_updraft_pred = mpatches.Patch(color='darkorange', label='Predicted updraft')
 
     if waypoints is not None:
         ax_map.legend(handles=[patch_path_desired, patch_path_actual, patch_updraft_true, patch_updraft_pred])
