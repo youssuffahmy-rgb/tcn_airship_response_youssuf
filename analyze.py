@@ -9,17 +9,22 @@ import os
 import json
 import pandas as pd
 
+DARK_BLUE = "#00519E"
+LIGHT_BLUE = "#00BEFF"
+ORANGE = "#FFC000"
+GREEN = "#009051"
+
 # Settings:
-CONFIG_PATH = "config/config_v14.yaml"
+CONFIG_PATH = "config/config_v17.yaml"
 WAYPOINTS_PATH = "dataset_generation/waypoints.json"
-MODEL_PATH = "models/model_v14.pth"
-DATASET_DIR = "dataset/v0"
+MODEL_PATH = "models/model_v17.pth"
+DATASET_DIR = "dataset/v3"
 TEST_FOLDER = "test_pf"
 X_FOLDER = "x"
 Y_FOLDER = "y"
 SHUFFLE = True
 IGNORE_ROLL_MOMENT = True
-REAL_WORLD_DATA = "dataset/real_world_data.csv"  # or None if it should not be used
+REAL_WORLD_DATA = None #"dataset/real_world_data.csv"  # or None if it should not be used
 
 # Set device for PyTorch
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")  # Use GPU if available
@@ -90,7 +95,10 @@ else:
     x = x.cpu().numpy()
     x = np.squeeze(x)
     x = np.transpose(x)
-    x = normalizer.unnormalize_x(x)
+    if IGNORE_ROLL_MOMENT:
+        x = normalizer.unnormalize_x(np.hstack((x, np.zeros((len(x), 1)))))
+    else:
+        x = normalizer.unnormalize_x(x)
 
 y = y.cpu().numpy()
 y = normalizer.unnormalize_y(y)
@@ -102,6 +110,6 @@ pred = np.squeeze(pred)
 
 waypoints = np.array(waypoints)
 
-plot_interference_results(x, y, pred, waypoints, config)
+plot_interference_results(x, y, pred, None, config)
 
 print("Done")

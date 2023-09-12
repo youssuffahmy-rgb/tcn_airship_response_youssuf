@@ -64,7 +64,7 @@ class ParamsParticleFilter:
 
     def __init__(self):
         self.tau = 0.1
-        self.N = 1000
+        self.N = 6000
         self.threshold = .1 * self.N  # effective NoP threshold for resampling
 
         self.meas_dev = 2

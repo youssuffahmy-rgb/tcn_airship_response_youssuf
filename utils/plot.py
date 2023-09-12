@@ -94,7 +94,8 @@ def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True
     ax_map.set_ylabel("north [m]")
     ax_map.grid(True)
     ax_map.set_aspect('equal', adjustable='box')
-    ax_map.plot(waypoints[:, 1], waypoints[:, 0], color="gray", linestyle="dashed")  # Plot the desired flight path
+    if waypoints is not None:
+        ax_map.plot(waypoints[:, 1], waypoints[:, 0], color="gray", linestyle="dashed")  # Plot the desired flight path
     ax_map.plot(x[:, 1], x[:, 0], color="orange")  # Plot the actual flight path
 
     # Plot the true updrafts
@@ -115,12 +116,17 @@ def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True
         ax_map.add_patch(plt.Circle(updraft_pos, updraft[3], color='pink', fill=False))
 
     # Create legend
-    patch_path_desired = mpatches.Patch(color='gray', label='Desired flight path')
+    if waypoints is not None:
+        patch_path_desired = mpatches.Patch(color='gray', label='Desired flight path')
     patch_path_actual = mpatches.Patch(color='orange', label='Actual flight path')
     patch_updraft_true = mpatches.Patch(color='deepskyblue', label='True updraft')
     patch_updraft_pred = mpatches.Patch(color='deeppink', label='Predicted updraft')
 
-    ax_map.legend(handles=[patch_path_desired, patch_path_actual, patch_updraft_true, patch_updraft_pred])
+    if waypoints is not None:
+        ax_map.legend(handles=[patch_path_desired, patch_path_actual, patch_updraft_true, patch_updraft_pred])
+    else:
+        ax_map.legend(handles=[patch_path_actual, patch_updraft_true, patch_updraft_pred])
+
 
     # Save plot?
     if output_file_path:

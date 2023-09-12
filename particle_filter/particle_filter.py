@@ -48,7 +48,7 @@ class ParticleFilter:
         self.cluster_num = 0
         self.clustering_interval = clustering_interval
         self.omega = update_frequency
-        self.filtered_state = np.zeros([4, 6])
+        self.filtered_state = np.zeros([4, 10])
         self.filter_step = 0
         self.test = 0
 
@@ -56,7 +56,7 @@ class ParticleFilter:
         self.particles = self.init_particles()
         self.IDX = np.zeros(self.params.N, dtype=np.uint64)
         self.cluster_num = 0
-        self.filtered_state = np.zeros([4, 6])
+        self.filtered_state = np.zeros([4, 10])
 
     def init_particles(self):
         """ Initializes particles with random NE-positions and equal weights
@@ -242,7 +242,7 @@ class ParticleFilter:
         """ Calculate filtered state, which contains positions of estimated updrafts
 
         """
-        self.filtered_state = np.zeros([4, 6])
+        self.filtered_state = np.zeros([4, 10])
         for i in range(1, self.cluster_num + 1):
             aCluster = self.particles[:, self.IDX == i]
             aCluster[4, :] = aCluster[4, :] / sum(aCluster[4, :])
