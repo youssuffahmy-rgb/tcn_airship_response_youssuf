@@ -21,8 +21,8 @@ Y_FOLDER = "y"
 SHUFFLE = False
 IGNORE_ROLL_MOMENT = False
 REAL_WORLD_DATA = None #"dataset/real_world_data.csv"  # or None if it should not be used
-PICKED_DATAPOINT = 10
-PLOT_PF_ESTIMATE = True
+PICKED_DATAPOINT = 14
+PLOT_PF_ESTIMATE = False
 
 # Set device for PyTorch
 device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")  # Use GPU if available

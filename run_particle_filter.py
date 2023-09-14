@@ -4,10 +4,12 @@ import os
 import json
 from multiprocessing import Pool
 import pandas as pd
+import time
 
 # Settings:
-DATA_DIR = "dataset/v3/test_pf/x"
-N_PROCESSES = 36
+DATA_DIR = "dataset/v3/test_pf_2/x"
+OUTPUT_DIR = "debug"
+N_PROCESSES = 1
 
 
 def run_particle_filter(filepath):
@@ -24,10 +26,13 @@ def run_particle_filter(filepath):
         pos = x_i[0:2]
         w = x_i[2]
 
+        start_time = time.perf_counter()
         estimate, _ = particle_filter.run_filter_step(pos, w)
+        end_time = time.perf_counter()
+        print(end_time - start_time)
 
     # Save estimate
-    output_filepath = os.path.join("pf_estimates", filepath.split("/")[-1].replace("csv", "json"))
+    output_filepath = os.path.join(OUTPUT_DIR, filepath.split("/")[-1].replace("csv", "json"))
     estimate = estimate.tolist()
     with open(output_filepath, "w") as f:
         json.dump(estimate, f)

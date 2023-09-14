@@ -44,7 +44,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=False, gradient_clip=False):
+def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=False, gradient_clip=False, weight_pos=None):
     size = len(dataloader.dataset)
     model.train()
     loss_train = 0
@@ -54,7 +54,10 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
 
         # Compute prediction and loss
         pred = model(x)
-        loss = loss_fn(pred, y)
+        if weight_pos is None:
+            loss = loss_fn(pred, y)
+        else:
+            loss = weight_pos * loss_fn(pred[:, (0,1,4,5,8,9)], y[:, (0,1,4,5,8,9)]) + (1-weight_pos) * loss_fn(pred[:, (2,3,6,7,10,11)], y[:, (2,3,6,7,10,11)])
         loss_train += loss * len(x)
 
         # Backpropagation
@@ -76,7 +79,7 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
         return loss_train
 
 
-def val_loop(dataloader, model, loss_fn, device, return_example=False, return_data=False):
+def val_loop(dataloader, model, loss_fn, device, return_example=False, return_data=False, weight_pos=None):
     model.eval()
     size = len(dataloader.dataset)
     loss_val = 0
@@ -91,7 +94,11 @@ def val_loop(dataloader, model, loss_fn, device, return_example=False, return_da
 
             # Compute prediction and loss
             pred = model(x)
-            loss = loss_fn(pred, y)
+            if weight_pos is None:
+                loss = loss_fn(pred, y)
+            else:
+                loss = weight_pos * loss_fn(pred[:, (0, 1, 4, 5, 8, 9)], y[:, (0, 1, 4, 5, 8, 9)]) + (
+                            1 - weight_pos) * loss_fn(pred[:, (2, 3, 6, 7, 10, 11)], y[:, (2, 3, 6, 7, 10, 11)])
             loss_val += loss * len(x)
 
             # Compute detailed loss
@@ -180,9 +187,11 @@ def main(args):
             print(f"\nEpoch {epoch + 1}\n-------------------------------")
         loss_train, example_pred_train, example_label_train = train_loop(dataloader_train, model, loss_fn, optimizer,
                                                                          device, return_example=True,
-                                                                         gradient_clip=config["training"]["gradient_clipping"])
+                                                                         gradient_clip=config["training"]["gradient_clipping"],
+                                                                         weight_pos=config["training"]["weight_pos"])
         loss_val, example_pred_val, example_label_val, preds, labels = val_loop(dataloader_val, model, loss_fn,
-                                                                              device, return_example=True, return_data=True)
+                                                                              device, return_example=True, return_data=True,
+                                                                                weight_pos=config["training"]["weight_pos"])
 
         loss_list["train"].append(loss_train.item())
         loss_list["val"].append(loss_val.item())
@@ -210,18 +219,17 @@ def main(args):
         # TODO: Add RMSE for unnormalized predictions of individual properties, first, second, and third updraft
 
         # Save checkpoint
-        if epoch % 5 == 0:
-            torch.save({'epoch': epoch,
-                        'model_state_dict': model.state_dict(),
-                        'optimizer_state_dict': optimizer.state_dict(),
-                        'scheduler_state_dict': lr_scheduler.state_dict(),
-                        'loss': loss_train},
-                       f"{args.checkpoints_folder}/latest_checkpoint_{config['training']['experiment_name']}.pth")
+        torch.save({'epoch': epoch,
+                    'model_state_dict': model.state_dict(),
+                    'optimizer_state_dict': optimizer.state_dict(),
+                    'scheduler_state_dict': lr_scheduler.state_dict(),
+                    'loss': loss_train},
+                   f"{args.checkpoints_folder}/latest_checkpoint_{config['training']['experiment_name']}.pth")
 
-            # Save loss file
-            with open(os.path.join(args.loss_data_folder, f"loss_{config['training']['experiment_name']}.json"),
-                      "w") as f:
-                json.dump(loss_list, f)
+        # Save loss file
+        with open(os.path.join(args.loss_data_folder, f"loss_{config['training']['experiment_name']}.json"),
+                  "w") as f:
+            json.dump(loss_list, f)
 
         lr_scheduler.step()
 

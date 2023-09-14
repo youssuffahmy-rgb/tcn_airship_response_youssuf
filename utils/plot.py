@@ -128,9 +128,9 @@ def plot_interference_results(x, y, pred, waypoints, config, show_in_window=True
     patch_updraft_pred = mpatches.Patch(color='darkorange', label='Predicted updraft')
 
     if waypoints is not None:
-        ax_map.legend(handles=[patch_path_desired, patch_path_actual, patch_updraft_true, patch_updraft_pred])
+        ax_map.legend(handles=[patch_path_desired, patch_path_actual, patch_updraft_true, patch_updraft_pred], loc=1)
     else:
-        ax_map.legend(handles=[patch_path_actual, patch_updraft_true, patch_updraft_pred])
+        ax_map.legend(handles=[patch_path_actual, patch_updraft_true, patch_updraft_pred], loc=1)
 
 
     # Save plot?
