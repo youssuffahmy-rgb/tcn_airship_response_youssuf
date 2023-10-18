@@ -1,6 +1,6 @@
 import json
 
-from utils.data import UpdraftsDataset, Normalizer, remove_roll_moment
+from utils.data import BlimpResponseDataset, Normalizer, remove_roll_moment
 from utils.training import ArbitraryOrderMSE
 from utils.analysis import calc_mse_per_updraft, calc_mae_per_property
 from networks.tcn import TCN
@@ -16,7 +16,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 # Settings:
 PRINT_UPDATES = False
-UPDRAFT_PROPERTIES = ("p_n", "p_e", "w", "r")
+UPDRAFT_PROPERTIES = ("blimp_lin_vy", "blimp_roll")
 
 
 def parse_args():
@@ -54,10 +54,11 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
 
         # Compute prediction and loss
         pred = model(x)
+        # print("pred =",pred)
         if weight_pos is None:
             loss = loss_fn(pred, y)
         else:
-            loss = weight_pos * loss_fn(pred[:, (0,1,4,5,8,9)], y[:, (0,1,4,5,8,9)]) + (1-weight_pos) * loss_fn(pred[:, (2,3,6,7,10,11)], y[:, (2,3,6,7,10,11)])
+            loss = weight_pos * loss_fn(pred, y[:, (0,1,4,5,8,9)]) + (1-weight_pos) * loss_fn(pred[:, (2,3,6,7,10,11)], y[:, (2,3,6,7,10,11)])
         loss_train += loss * len(x)
 
         # Backpropagation
@@ -89,6 +90,7 @@ def val_loop(dataloader, model, loss_fn, device, return_example=False, return_da
         labels = None
     with torch.no_grad():
         for x, y in dataloader:
+
             # Move data to device
             x, y = x.float().to(device), y.float().to(device)
 
@@ -142,10 +144,10 @@ def main(args):
     else:
         x_transform_functions = (normalizer.normalize_x, remove_roll_moment, np.transpose)
     dataset_dir = args.dataset_dir if args.dataset_dir is not None else config["training"]["dataset_dir"]
-    data_train = UpdraftsDataset(os.path.join(dataset_dir, args.train_folder, args.x_folder),
+    data_train = BlimpResponseDataset(os.path.join(dataset_dir, args.train_folder, args.x_folder),
                                  os.path.join(dataset_dir, args.train_folder, args.y_folder),
                                  x_transform_functions, normalizer.normalize_y)
-    data_val = UpdraftsDataset(os.path.join(dataset_dir, args.val_folder, args.x_folder),
+    data_val = BlimpResponseDataset(os.path.join(dataset_dir, args.val_folder, args.x_folder),
                                os.path.join(dataset_dir, args.val_folder, args.y_folder),
                                x_transform_functions, normalizer.normalize_y)
 
@@ -196,21 +198,21 @@ def main(args):
         loss_list["train"].append(loss_train.item())
         loss_list["val"].append(loss_val.item())
         preds, labels = preds.cpu().numpy(), labels.cpu().numpy()
-        mse_per_updraft = calc_mse_per_updraft(preds, labels, normalizer, config["updrafts"]["n"][1])
-        mae_per_property = calc_mae_per_property(preds, labels, normalizer)
+        # mse_per_updraft = calc_mse_per_updraft(preds, labels, normalizer, config["updrafts"]["n"][1])
+        # mae_per_property = calc_mae_per_property(preds, labels, normalizer)
 
         # Send info to TensorBoard
         writer.add_scalar(f"Loss/train", loss_train, epoch)
         writer.add_scalar(f"Loss/val", loss_val, epoch)
         writer.add_scalar(f"LR", lr_scheduler.get_last_lr()[0], epoch)
-        for i in range(1, config["updrafts"]["n"][1]+1, 1):
-            for k in range(1, config["updrafts"]["n"][1]+1, 1):
-                if mse_per_updraft[i][k] == 0:
-                    continue
-                else:
-                    writer.add_scalar(f"MSE (val, {k} updraft(s)/updraft {i}", mse_per_updraft[i][k], epoch)
-        for i, p in enumerate(UPDRAFT_PROPERTIES):
-            writer.add_scalar(f"MAE per Property (val, 1st updraft)/{p}", mae_per_property[i], epoch)
+        # for i in range(1, config["updrafts"]["n"][1]+1, 1):
+        #     for k in range(1, config["updrafts"]["n"][1]+1, 1):
+        #         if mse_per_updraft[i][k] == 0:
+        #             continue
+        #         else:
+        #             writer.add_scalar(f"MSE (val, {k} updraft(s)/updraft {i}", mse_per_updraft[i][k], epoch)
+        # for i, p in enumerate(UPDRAFT_PROPERTIES):
+        #     writer.add_scalar(f"MAE per Property (val, 1st updraft)/{p}", mae_per_property[i], epoch)
         writer.add_text(f"Examples/train",
                         f"True: {example_label_train}  \n Pred: {example_pred_train}", epoch)
         writer.add_text(f"Examples/val",

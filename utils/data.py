@@ -6,7 +6,7 @@ from torch.utils.data import Dataset
 
 class Normalizer:
     def __init__(self, config):
-        n_updrafts_max = config["updrafts"]["n"][1]
+        
         config_norm = config["normalization"]
 
         self.l = config_norm["output_range"][0]
@@ -19,8 +19,8 @@ class Normalizer:
         # Set min and max arrays for y
         self.min_y = np.array([minimum for minimum, maximum in config_norm["labels_and_predictions_range"].values()])
         self.max_y = np.array([maximum for maximum, maximum in config_norm["labels_and_predictions_range"].values()])
-        self.min_y = np.tile(self.min_y, n_updrafts_max)  # Take into account that values for n_updrafts_max can be in y
-        self.max_y = np.tile(self.max_y, n_updrafts_max)
+
+
 
     def normalize_x(self, x):
         return (x - self.min_x) / (self.max_x - self.min_x) * (self.u - self.l) + self.l
@@ -35,12 +35,23 @@ class Normalizer:
         return (x[:, columns_to_unnorm] - self.l) / (self.u - self.l) * (self.max_x[columns_to_unnorm] - self.min_x[columns_to_unnorm]) + self.min_x[columns_to_unnorm]
 
     def normalize_y(self, y):
-        y = y[0]
-        indicies_to_norm = (y != -1).nonzero()  # Do not scale minus ones that mark that there are no more updrafts
-        y[indicies_to_norm] = ((y[indicies_to_norm] - self.min_y[indicies_to_norm]) /
-                               (self.max_y[indicies_to_norm] - self.min_y[indicies_to_norm]) *
-                               (self.u - self.l) + self.l)
-        return y
+        # y = y[0]
+        # indicies_to_norm = (y != -1).nonzero()  # Do not scale minus ones that mark that there are no more updrafts
+        # y[indicies_to_norm] = ((y[indicies_to_norm] - self.min_y[indicies_to_norm]) /
+        #                        (self.max_y[indicies_to_norm] - self.min_y[indicies_to_norm]) *
+        #                        (self.u - self.l) + self.l)
+        # print("shape y",np.shape(y))
+        # print("shape min_y",np.shape(self.min_y))
+        # print("shape max_y",np.shape(self.max_y))
+        # print("shape u",np.shape(self.u))
+        # print("shape l",np.shape(self.l))
+        # print("---")
+        # print(y)
+
+        y_return = (y - self.min_y) / (self.max_y - self.min_y) * (self.u - self.l) + self.l
+        # print(y_return)
+        return y_return
+
 
     def unnormalize_y(self, y):
         y = y[0]
@@ -49,7 +60,7 @@ class Normalizer:
         return y
 
 
-class UpdraftsDataset(Dataset):
+class BlimpResponseDataset(Dataset):
     def __init__(self, x_dir, y_dir, x_transform=None, y_transform=None):
         self.x_dir = x_dir
         self.y_dir = y_dir
@@ -65,6 +76,8 @@ class UpdraftsDataset(Dataset):
         x = pd.read_csv(x_path)
         x = x.drop(columns=["t"])
         x = x.to_numpy()
+        if not len(x) == 98:
+            print(f"{idx}.csv",len(x))
         if self.x_transform:
             try:
                 for t in self.x_transform:  # Multiple transform functions
@@ -75,14 +88,15 @@ class UpdraftsDataset(Dataset):
         # Load and process label (y)
         y_path = os.path.join(self.y_dir, f"{idx}.csv")
         y = pd.read_csv(y_path)
-        y = y.to_numpy()
+        y = np.array([y["a"].to_numpy()[0],y["b"].to_numpy()[0],y["c"].to_numpy()[0],y["d"].to_numpy()[0]])
+        # print("||| shape: ",np.shape(y))
+        # y = y.to_numpy()
         if self.y_transform:
             try:
                 for t in self.y_transform:  # Multiple transform functions
                     y = t(y)
             except TypeError:  # Only one transform function
                 y = self.y_transform(y)
-
         return x, y
 
 
