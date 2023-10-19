@@ -28,9 +28,9 @@ class Normalizer:
     def unnormalize_x(self, x):
         includes_roll_moment = False if x.shape[1] == 3 else True
         if includes_roll_moment:
-            columns_to_unnorm = np.array((0, 1, 2, 3))
+            columns_to_unnorm = np.array((0,1))
         else:
-            columns_to_unnorm = np.array((0, 1, 2))
+            columns_to_unnorm = np.array((0, 1))
 
         return (x[:, columns_to_unnorm] - self.l) / (self.u - self.l) * (self.max_x[columns_to_unnorm] - self.min_x[columns_to_unnorm]) + self.min_x[columns_to_unnorm]
 
@@ -55,7 +55,7 @@ class Normalizer:
 
     def unnormalize_y(self, y):
         y = y[0]
-        indicies_to_unnorm = (y > -0.5).nonzero()  # Do not scale minus ones that mark that there are no more updrafts
+        indicies_to_unnorm = np.array((0,1,2,3))  # Do not scale minus ones that mark that there are no more updrafts
         y[indicies_to_unnorm] = (y[indicies_to_unnorm] - self.l) / (self.u - self.l) * (self.max_y[indicies_to_unnorm] - self.min_y[indicies_to_unnorm]) + self.min_y[indicies_to_unnorm]
         return y
 
