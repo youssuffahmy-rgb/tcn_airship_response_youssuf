@@ -1,0 +1,9 @@
+MPC only uses the first command of the sequence. This means, that first few timesteps of the prediction with the polynom need to be very accurate? Modify loss function to
+penalize errors in dx,dy (offset terms of the polynom)?
+
+Estimate uncertainty of NN prediction.
+Epistemic and aleatoric uncertainty.
+Epistemic describes if sample was in training data, the other describes if the NN is just not sure, even if the sample was in the training data.
+In order to determine if a nn prediction is accurate, both is needed. The sample has to be in the training data set (because otherwise the NN 
+could just output a wrong value with high confidence) and the NN needs to be sure that the output value is correct.
+Use dropout layers to get one of the two types of uncertainty
