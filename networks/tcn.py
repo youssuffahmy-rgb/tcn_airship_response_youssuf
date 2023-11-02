@@ -18,10 +18,10 @@ class TCN(nn.Module):
         # Parameters of convolutional layers
         self.conv_layers_parameters = (
             {"in_channels": self.config["obs_dim"], "out_channels": self.config["emb_dim"], "kernel_size":  1, "stride": 1, "padding": 0, "dilation": 1},
-            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 2, "stride": 1, "padding": 0, "dilation": 1},
-            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 2, "stride": 2, "padding": 0, "dilation": 1},
-            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 2, "stride": 4, "padding": 0, "dilation": 1},
-            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 2, "stride": 8, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 9, "stride": 1, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 9, "stride": 2, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 9, "stride": 4, "padding": 0, "dilation": 1},
+            {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 9, "stride": 8, "padding": 0, "dilation": 1},
             # {"in_channels": self.config["emb_dim"], "out_channels": self.config["emb_dim"], "kernel_size": 3, "stride": 1, "padding": 0, "dilation": 1}
         )
 

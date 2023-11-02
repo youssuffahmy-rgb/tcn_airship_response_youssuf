@@ -8,31 +8,51 @@ from mpl_toolkits.mplot3d import Axes3D
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch
 from torch.utils.data import Dataset, DataLoader
+import torch.optim as optim
+
 
 import os
+import argparse
+parser = argparse.ArgumentParser(description="Script for plotting data")
+parser.add_argument("-p","--save_path", help="Path to the save directory",default=None)
+parser.add_argument("-t","--time", help="Observation start time for plotting",default=None)
+
+
+args = parser.parse_args()
 
 
 
-CONFIG_PATH = "config/config.yaml"
-MODEL_PATH = "models/model_blimp_v4.pth"
+CONFIG_PATH = "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/config/config_v2.9.yaml"
+MODEL_PATH = "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/models/model_v2.9.pth"
+# MODEL_PATH = "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/checkpoints/latest_checkpoint_v2.9.pth"
+LOAD_CHECKPOINT = False
 IGNORE_ROLL_MOMENT = False
-
-RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_7/episode_699.csv"
-PLOT_REQUEST = ["lat"]
+RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_10/episode_120.csv"
+PLOT_REQUEST = ["lat","long","vert"]
 LOAD_MODE = "RUN" #"RUN" - load temporal sequence from specified run; "DATASET" - load temporal sequence from dataset
-LOAD_FEATURE_PATH = "/home/pgoldschmid/Downloads/extracted_dataset/train/x/130.csv"
-LOAD_LABEL_PATH = "/home/pgoldschmid/Downloads/extracted_dataset/train/y/130.csv"
-FEATURES_LIST = ["blimp_lin_vy","blimp_lin_ay","blimp_ang_vy","blimp_roll"]
-T_0 = 25
-# T_END = 17
-T_MPC = 5
+# LOAD_FEATURE_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/extracted_dataset_v4_latlon/train/x/10.csv"
+# LOAD_LABEL_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/extracted_dataset_v4_latlon/train/y/10.csv"
+LOAD_FEATURE_PATH = "test"
+LOAD_LABEL_PATH = "test"
+FEATURES_LIST = ["blimp_lin_vx","blimp_lin_ax","blimp_ang_vx","blimp_pitch","blimp_lin_vy","blimp_lin_ay","blimp_ang_vy","blimp_roll","blimp_lin_vz","blimp_lin_az","blimp_ang_vz","blimp_yaw"]
+T_0 = 2
+T_MPC = 3
 DEG = 3
 DT = 0.1 #s
 CUT_OFF_FREQ = 0.3 #hz
 
 
+if args.time is not None:
+    T_0 = float(args.time)
+    save_fig_path = args.save_path
+    print("T_O =",T_0)
+    print("save_fig_path =",save_fig_path)
+if args.save_path is not None:
+    plt.rcParams["figure.figsize"] = (20, 11)
+
+
 class PlotData():
-    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH):
+    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT):
         
         with open(CONFIG_PATH) as f:
             self.config = yaml.safe_load(f)
@@ -62,7 +82,7 @@ class PlotData():
         self.data["blimp_ang_vy"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_pitch"].to_numpy(),0,self.cut_off_freq)
         self.data["blimp_ang_vz"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_yaw"].to_numpy(),0,self.cut_off_freq)
         x_raw = self.extract_features()
-        self.prediction_generator = PredictionGenerator(CONFIG_PATH,MODEL_PATH,IGNORE_ROLL_MOMENT,False,x_raw)
+        self.prediction_generator = PredictionGenerator(CONFIG_PATH,MODEL_PATH,IGNORE_ROLL_MOMENT,False,x_raw,LOAD_CHECKPOINT)
 
         return
     
@@ -117,31 +137,54 @@ class PlotData():
         px = self.integrate_b_over_a(self.dt,tx,vx,px0)
         py = self.integrate_b_over_a(self.dt,ty,vy,py0)
         pz = self.integrate_b_over_a(self.dt,tz,vz,pz0)
-        return tx,px,vx,py,vy,pz,vz,np.flip(c_x),np.flip(c_y),np.flip(c_z)
+        return tx,px,vx,py,vy,pz,vz,c_x,c_y,c_z
     
     def extract_dataset_blimp_response(self):
         t = self.data["time"].to_numpy()
         idx_mpc_t0 = np.argmax(t>=self.t_0) + self.config["dataset_info"]["sequence_length"]
         t_pred = np.arange(int(self.t_mpc*(1/self.dt)))*self.dt
+        px0 = self.data["blimp_px"][idx_mpc_t0]
         py0 = self.data["blimp_py"][idx_mpc_t0]
+        pz0 = self.data["blimp_pz"][idx_mpc_t0]
 
         #Load params
         c = pd.read_csv(self.load_label_path).iloc[10].to_numpy()
-        vy = c[0]*t_pred**3 + c[1]*t_pred**2 + c[2]*t_pred**1 + c[3]
+        cx = c[0:4]
+        cy = c[4:8]
+        cz = c[8:]
+        vx = cx[0]*t_pred**3 + cx[1]*t_pred**2 + cx[2]*t_pred**1 + cx[3]
+        vy = cy[0]*t_pred**3 + cy[1]*t_pred**2 + cy[2]*t_pred**1 + cy[3]
+        vz = cz[0]*t_pred**3 + cz[1]*t_pred**2 + cz[2]*t_pred**1 + cz[3]
+        px = self.integrate_b_over_a(self.dt,t_pred,vx,px0)
         py = self.integrate_b_over_a(self.dt,t_pred,vy,py0)
-        return t_pred+self.data["time"][idx_mpc_t0],py,vy,c
+        pz = self.integrate_b_over_a(self.dt,t_pred,vz,pz0)
+        return t_pred+self.data["time"][idx_mpc_t0],px,vx,py,vy,pz,vz,cx,cy,cz
 
 
     
     def extract_nn_blimp_response(self):
         t = self.data["time"].to_numpy()
         idx_mpc_t0 = np.argmax(t>=self.t_0) + self.config["dataset_info"]["sequence_length"]
+        px0 = self.data["blimp_px"][idx_mpc_t0]
         py0 = self.data["blimp_py"][idx_mpc_t0]
+        pz0 = self.data["blimp_pz"][idx_mpc_t0]
         t_pred = np.arange(int(self.t_mpc*(1/self.dt)))*self.dt
-        c = self.prediction_generator.generate_prediction()
-        vy = c[0]*t_pred**3 + c[1]*t_pred**2 + c[2]*t_pred**1 + c[3]
+        cx,cy,cz = self.prediction_generator.generate_prediction()
+
+        vx = cx[0]*t_pred**3 + cx[1]*t_pred**2 + cx[2]*t_pred**1 + cx[3]
+        vy = cy[0]*t_pred**3 + cy[1]*t_pred**2 + cy[2]*t_pred**1 + cy[3]
+        vz = cz[0]*t_pred**3 + cz[1]*t_pred**2 + cz[2]*t_pred**1 + cz[3]
+        px = self.integrate_b_over_a(self.dt,t_pred,vx,px0)
         py = self.integrate_b_over_a(self.dt,t_pred,vy,py0)
-        return t_pred+self.data["time"][idx_mpc_t0],py,vy,c
+        pz = self.integrate_b_over_a(self.dt,t_pred,vz,pz0)
+        return t_pred+self.data["time"][idx_mpc_t0],px,vx,py,vy,pz,vz,cx,cy,cz
+    
+    def extract_observation_period(self):
+        t = self.data["time"].to_numpy()
+        idx_obs_begin = np.argmax(t>=self.t_0) 
+        idx_obs_end = np.argmax(t>=self.t_0) + self.config["dataset_info"]["sequence_length"]
+        data_clipped = self.data.iloc[idx_obs_begin:idx_obs_end]
+        return data_clipped["time"],data_clipped["blimp_lin_vx"],data_clipped["blimp_lin_vy"],data_clipped["blimp_lin_vz"]
 
 
     def integrate_b_over_a(self,dt,a,b,b0):
@@ -163,14 +206,21 @@ class PlotData():
         x = x-x_init
         #perform polyfit
         c = np.polyfit(x,y,deg)
-        c = np.flip(c)
+        c_flip = np.flip(c)
         x_plot = x +x_init
         y_plot = np.zeros(np.size(y))
         for i in range(deg+1):
-            add_tmp = c[i] * x**i
+            add_tmp = c_flip[i] * x**i
             y_plot +=add_tmp
 
         return c,x_plot,y_plot
+    
+    def color_plot_background(self,ax,x0,x_end,facecolor,alpha):
+
+        ylim = ax.get_ylim()    
+        ax.axvspan(x0,x_end, facecolor=facecolor, alpha=alpha)
+        return
+
     
     def plot(self):
         if "trajectory" in self.plot_request:
@@ -204,21 +254,36 @@ class PlotData():
 
             ax_long_3.plot(self.data["time"],self.data["blimp_px"],color = "blue")
             ax_long_4.plot(self.data["time"],self.data["blimp_lin_vx"],color = "blue")
+        
             
             #Polyfit data
-            t_pf,px_pf,vx_pf,_,_,_,_ = self.extract_polyfit_blimp_response()
-            ax_long_3.plot(t_pf,px_pf,color = "black")
-            ax_long_4.plot(t_pf,vx_pf,color = "black")
+            t_pf,px_pf,vx_pf,_,_,_,_,cx_pf,_,_ = self.extract_polyfit_blimp_response()
+            ax_long_3.plot(t_pf,px_pf,color = "white",linewidth = 2)
+            ax_long_4.plot(t_pf,vx_pf,color = "white",linewidth = 2)
+            print("cx_pf:",cx_pf)
 
-            # #NN data
-            # t_nn,px_nn,vx_nn,c = self.extract_nn_blimp_response()
-            # ax_long_3.plot(t_nn,px_nn,color = "green")
-            # ax_long_4.plot(t_nn,vx_nn,color = "green")
-
-            
-            ax_long_5.plot(self.data["time"],self.data["blimp_lin_ax"],color="blue")
-            ax_long_6.plot(self.data["time"],self.data["blimp_ang_vx"],color="blue")
-            ax_long_7.plot(self.data["time"],self.data["blimp_pitch"],color="blue")
+            #NN data
+            t_nn,px_nn,vx_nn,_,_,_,_,cx_nn,_,_ = self.extract_nn_blimp_response()
+            t_obs,_,vy_obs,_ = self.extract_observation_period()
+            print("cx_nn:",cx_nn)
+            if self.load_mode == "DATASET":
+                t_ds,px_ds,vx_ds,_,_,_,_,cx_ds,_,_ = self.extract_dataset_blimp_response()
+                print("cx_ds:",cx_ds)
+                ax_long_3.plot(t_ds,px_ds,color = "cyan")
+                ax_long_4.plot(t_ds,vx_ds,color = "cyan")
+            ax_long_3.plot(t_nn,px_nn,color = "lime",linewidth = 2)
+            ax_long_4.plot(t_nn,vx_nn,color = "lime",linewidth = 2)
+            # ax_lat_4.plot(t_obs,vy_obs,linestyle = "dotted",color = "yellow")
+            ax_long_5.plot(self.data["time"],self.data["blimp_lin_vy"],color="blue",linewidth = 2)
+            ax_long_6.plot(self.data["time"],self.data["blimp_ang_vy"],color="blue",linewidth = 2)
+            ax_long_7.plot(self.data["time"],self.data["blimp_roll"],color="blue",linewidth = 2)
+            #Add background coloring
+            self.color_plot_background(ax_long_4,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_long_5,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_long_6,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_long_7,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_long_3,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
+            self.color_plot_background(ax_long_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
             #add labels
             ax_long_1.set_ylabel("gust v_x \n[m/s]")
             ax_long_2.set_ylabel("gust status \n[-]")
@@ -229,7 +294,7 @@ class PlotData():
             ax_long_7.set_xlabel("time [s]")
             ax_long_7.set_ylabel("blimp pitch \n[rad]")
             #set title
-            ax_long_1.set_title("Longitudinal gust response "+self.run_path)
+            ax_long_1.set_title("Longitudinal gust response "+"t="+str(self.t_0)+"\n"+self.run_path)
             #activate grid
             ax_long_1.grid()
             ax_long_2.grid()
@@ -238,38 +303,56 @@ class PlotData():
             ax_long_5.grid()
             ax_long_6.grid()
             ax_long_7.grid()
+            if args.save_path is not None:
+                fig_long.savefig(os.path.join(save_fig_path,str(T_0)+'_x.png'), bbox_inches='tight')
+
 
 
         if "lat" in self.plot_request:
             fig_lat,(ax_lat_1,ax_lat_2,ax_lat_3,ax_lat_4,ax_lat_5,ax_lat_6,ax_lat_7) = plt.subplots(7,1)
-            ax_lat_1.plot(self.data["time"],self.data["cur_gust_vel_y"],color = "blue")
+            ax_lat_1.plot(self.data["time"],self.data["cur_gust_vel_y"],color = "blue",linewidth = 2)
             #plot data
-            ax_lat_2.plot(self.data["time"],self.data["gust_status"],color = "blue")
-            ax_lat_3.plot(self.data["time"],self.data["blimp_py"],color = "blue")
-            ax_lat_4.plot(self.data["time"],self.data["blimp_lin_vy"],color = "blue")
+            ax_lat_2.plot(self.data["time"],self.data["gust_status"],color = "blue",linewidth = 2)
+            ax_lat_3.plot(self.data["time"],self.data["blimp_py"],color = "blue",linewidth = 2)
+            ax_lat_4.plot(self.data["time"],self.data["blimp_lin_vy"],color = "blue",linewidth = 2)
             
             #Polyfit data
             t_pf,_,_,py_pf,vy_pf,_,_,_,c_pf,_ = self.extract_polyfit_blimp_response()
-            ax_lat_3.plot(t_pf,py_pf,color = "black")
-            ax_lat_4.plot(t_pf,vy_pf,color = "black")
-            print("c_pf:",c_pf)
+            ax_lat_3.plot(t_pf,py_pf,color = "white",linewidth = 2)
+            ax_lat_4.plot(t_pf,vy_pf,color = "white",linewidth = 2)
+            print("cy_pf:",c_pf)
 
             #NN data
-            t_nn,py_nn,vy_nn,c_nn = self.extract_nn_blimp_response()
-            print("c_nn:",c_nn)
+            t_nn,_,_,py_nn,vy_nn,_,_,_,cy_nn,_ = self.extract_nn_blimp_response()
+            t_obs,_,vy_obs,_ = self.extract_observation_period()
+            print("cy_nn:",cy_nn)
             if self.load_mode == "DATASET":
-                t_ds,py_ds,vy_ds,c_ds = self.extract_dataset_blimp_response()
-                print("c_ds:",c_ds)
+                t_ds,_,_,py_ds,vy_ds,_,_,_,cy_ds,_ = self.extract_dataset_blimp_response()
+                print("cy_ds:",cy_ds)
                 ax_lat_3.plot(t_ds,py_ds,color = "cyan")
                 ax_lat_4.plot(t_ds,vy_ds,color = "cyan")
 
 
 
-            ax_lat_3.plot(t_nn,py_nn,color = "green")
-            ax_lat_4.plot(t_nn,vy_nn,color = "green")
-            ax_lat_5.plot(self.data["time"],self.data["blimp_lin_vy"],color="blue")
-            ax_lat_6.plot(self.data["time"],self.data["blimp_ang_vy"],color="blue")
-            ax_lat_7.plot(self.data["time"],self.data["blimp_roll"],color="blue")
+            ax_lat_3.plot(t_nn,py_nn,color = "lime",linewidth = 2)
+            ax_lat_4.plot(t_nn,vy_nn,color = "lime",linewidth = 2)
+            # ax_lat_4.plot(t_obs,vy_obs,linestyle = "dotted",color = "yellow")
+            ax_lat_5.plot(self.data["time"],self.data["blimp_lin_vy"],color="blue",linewidth = 2)
+            ax_lat_6.plot(self.data["time"],self.data["blimp_ang_vy"],color="blue",linewidth = 2)
+            ax_lat_7.plot(self.data["time"],self.data["blimp_roll"],color="blue",linewidth = 2)
+            #Add background coloring
+            self.color_plot_background(ax_lat_4,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_lat_5,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_lat_6,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_lat_7,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_lat_3,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
+            self.color_plot_background(ax_lat_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
+         
+            #set limit values
+            # ax_lat_4.set_ylim(self.config["normalization"]["training_data_range"]["blimp_lin_vy"])
+            # ax_lat_5.set_ylim(self.config["normalization"]["training_data_range"]["blimp_lin_ay"])
+            # ax_lat_6.set_ylim(self.config["normalization"]["training_data_range"]["blimp_ang_vy"])
+            # ax_lat_6.set_ylim(self.config["normalization"]["training_data_range"]["blimp_roll"])
 
             #add labels
             ax_lat_1.set_ylabel("gust v_y \n[m/s]")
@@ -281,7 +364,7 @@ class PlotData():
             ax_lat_7.set_xlabel("time [s]")
             ax_lat_7.set_ylabel("blimp roll \n[rad]")
             #set title
-            ax_lat_1.set_title("Lateral gust response "+self.run_path)
+            ax_lat_1.set_title("Lateral gust response "+"t="+str(self.t_0)+"\n"+self.run_path)
             #activate grid
             ax_lat_1.grid()
             ax_lat_2.grid()
@@ -290,33 +373,49 @@ class PlotData():
             ax_lat_5.grid()
             ax_lat_6.grid()
             ax_lat_7.grid()
+
+            if args.save_path is not None:
+                fig_lat.savefig(os.path.join(save_fig_path,str(T_0)+'_y.png'), bbox_inches='tight')
         
 
         if "vert" in self.plot_request:
             fig_vert,(ax_vert_1,ax_vert_2,ax_vert_3,ax_vert_4,ax_vert_5,ax_vert_6,ax_vert_7) = plt.subplots(7,1)
-            ax_vert_1.plot(self.data["time"],self.data["cur_gust_vel_z"],color = "blue")
+            ax_vert_1.plot(self.data["time"],self.data["cur_gust_vel_z"],color = "blue",linewidth = 2)
             #plot data
-            ax_vert_2.plot(self.data["time"],self.data["gust_status"],color = "blue")
-            ax_vert_3.plot(self.data["time"],self.data["blimp_pz"],color = "blue")
-            ax_vert_4.plot(self.data["time"],self.data["blimp_lin_vz"],color = "blue")
+            ax_vert_2.plot(self.data["time"],self.data["gust_status"],color = "blue",linewidth = 2)
+            ax_vert_3.plot(self.data["time"],self.data["blimp_pz"],color = "blue",linewidth = 2)
+            ax_vert_4.plot(self.data["time"],self.data["blimp_lin_vz"],color = "blue",linewidth = 2)
             
             #Polyfit data
-            t_pf,_,_,_,_,pz_pf,vz_pf = self.extract_polyfit_blimp_response()
-            ax_vert_3.plot(t_pf,pz_pf,color = "black")
-            ax_vert_4.plot(t_pf,vz_pf,color = "black")
-            
+            t_pf,_,_,_,_,pz_pf,vz_pf,_,_,cz_pf = self.extract_polyfit_blimp_response()
+            ax_vert_3.plot(t_pf,pz_pf,color = "white",linewidth = 2)
+            ax_vert_4.plot(t_pf,vz_pf,color = "white",linewidth = 2)
+            print("cz_pf:",cz_pf)
 
-            # #NN data
-            # t_nn,py_nn,vy_nn = self.extract_nn_blimp_response()
-            # ax_vert_3.plot(t_nn,py_nn,color = "black")
-            # ax_vert_4.plot(t_nn,vy_nn,color = "black")
-            # ax_vert_5.plot(self.data["time"],self.data["blimp_lin_az"],color="blue")
-            # ax_vert_6.plot(self.data["time"],self.data["blimp_ang_vz"],color="blue")
-            # ax_vert_7.plot(self.data["time"],self.data["blimp_yaw"],color="blue")
+            #NN data
+            t_nn,_,_,_,_,pz_nn,vz_nn,_,_,cz_nn = self.extract_nn_blimp_response()
+            t_obs,_,vy_obs,_ = self.extract_observation_period()
+            print("cz_nn:",cz_nn)
+            if self.load_mode == "DATASET":
+                t_ds,_,_,_,_,pz_ds,vz_ds,_,_,cz_ds = self.extract_dataset_blimp_response()
+                print("cz_ds:",cz_ds)
+                ax_vert_3.plot(t_ds,pz_ds,color = "cyan")
+                ax_vert_4.plot(t_ds,vz_ds,color = "cyan")
 
-            ax_vert_5.plot(self.data["time"],self.data["blimp_lin_az"],color="blue")
-            ax_vert_6.plot(self.data["time"],self.data["blimp_ang_vz"],color="blue")
-            ax_vert_7.plot(self.data["time"],self.data["blimp_yaw"],color="blue")
+            ax_vert_3.plot(t_nn,pz_nn,color = "lime",linewidth = 2)
+            ax_vert_4.plot(t_nn,vz_nn,color = "lime",linewidth = 2)
+            ax_vert_5.plot(self.data["time"],self.data["blimp_lin_az"],color="blue",linewidth = 2)
+            ax_vert_6.plot(self.data["time"],self.data["blimp_ang_vz"],color="blue",linewidth = 2)
+            ax_vert_7.plot(self.data["time"],self.data["blimp_yaw"],color="blue",linewidth = 2)
+
+            #Add background coloring
+            self.color_plot_background(ax_vert_4,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_vert_5,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_vert_6,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_vert_7,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
+            self.color_plot_background(ax_vert_3,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
+            self.color_plot_background(ax_vert_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
+         
 
             #add labels
             ax_vert_1.set_ylabel("gust v_z \n[m/s]")
@@ -328,7 +427,7 @@ class PlotData():
             ax_vert_7.set_xlabel("time [s]")
             ax_vert_7.set_ylabel("blimp yaw \n[rad]")
             #set title
-            ax_vert_1.set_title("Vertical gust response "+self.run_path)
+            ax_vert_1.set_title("Vertical gust response "+"t="+str(self.t_0)+"\n"+self.run_path)
             #activate grid
             ax_vert_1.grid()
             ax_vert_2.grid()
@@ -337,12 +436,15 @@ class PlotData():
             ax_vert_5.grid()
             ax_vert_6.grid()
             ax_vert_7.grid()
-        plt.show()
+            if args.save_path is not None:
+                fig_vert.savefig(os.path.join(save_fig_path,str(T_0)+'_z.png'), bbox_inches='tight')
+        if args.save_path is None:
+            plt.show()
 
 
     
 class PredictionGenerator():
-    def __init__(self,CONFIG_PATH,MODEL_PATH,IGNORE_ROLL_MOMENT,SHUFFLE,X_RAW):
+    def __init__(self,CONFIG_PATH,MODEL_PATH,IGNORE_ROLL_MOMENT,SHUFFLE,X_RAW,LOAD_CHECKPOINT):
         #Load config
         with open(CONFIG_PATH) as f:
             self.config = yaml.safe_load(f)
@@ -352,8 +454,23 @@ class PredictionGenerator():
 
         #Define model
         self.model = TCN(self.config).to(device)
-        self.model.load_state_dict(torch.load(MODEL_PATH))
+        if not LOAD_CHECKPOINT:
+            self.model.load_state_dict(torch.load(MODEL_PATH))
+        else:
+            if self.config["training"]["optimizer"] == "adam":
+                optimizer = torch.optim.Adam(self.model.parameters(),
+                                     lr=self.config["training"]["lr"],
+                                     weight_decay=self.config["training"]["weight_decay"])
+                checkpoint = torch.load(MODEL_PATH)
+                self.model.load_state_dict(checkpoint['model_state_dict'])
+                optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
+                epoch = checkpoint['epoch']
+                loss = checkpoint['loss']
         self.model.eval()
+        
+            
+
+
         self.n = Normalizer(self.config)
         self.ignore_roll_moment = IGNORE_ROLL_MOMENT
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")  # Use GPU if available
@@ -399,7 +516,11 @@ class PredictionGenerator():
         pred = pred.cpu().numpy()
         pred = self.n.unnormalize_y(pred)
         pred = np.squeeze(pred)
-        return pred
+        # print("pred =",pred)
+        cx_pred = pred[0:4]
+        cy_pred = pred[4:8]
+        cz_pred = pred[8:]
+        return cx_pred,cy_pred,cz_pred
     
 
 class PlotBlimpResponseDataset(Dataset):
@@ -428,6 +549,6 @@ class PlotBlimpResponseDataset(Dataset):
 
 
 if __name__ == '__main__':
-    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH)
+    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT)
     plotter.plot()
     pass
