@@ -9,7 +9,9 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch
 from torch.utils.data import Dataset, DataLoader
 import torch.optim as optim
-
+import tf2_geometry_msgs
+from tf.transformations import euler_from_quaternion,quaternion_from_euler
+from geometry_msgs.msg import TransformStamped, Vector3Stamped
 
 import os
 import argparse
@@ -22,9 +24,9 @@ args = parser.parse_args()
 
 
 
-CONFIG_PATH = "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/config/config_v2.9.yaml"
-MODEL_PATH = "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/models/model_v2.9.pth"
-# MODEL_PATH = "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/checkpoints/latest_checkpoint_v2.9.pth"
+CONFIG_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/config/config_v2.10.yaml"
+MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/models/model_v2.10.pth"
+# MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/checkpoints/latest_checkpoint_v2.10.pth"
 LOAD_CHECKPOINT = False
 IGNORE_ROLL_MOMENT = False
 RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_10/episode_120.csv"
@@ -35,11 +37,13 @@ LOAD_MODE = "RUN" #"RUN" - load temporal sequence from specified run; "DATASET" 
 LOAD_FEATURE_PATH = "test"
 LOAD_LABEL_PATH = "test"
 FEATURES_LIST = ["blimp_lin_vx","blimp_lin_ax","blimp_ang_vx","blimp_pitch","blimp_lin_vy","blimp_lin_ay","blimp_ang_vy","blimp_roll","blimp_lin_vz","blimp_lin_az","blimp_ang_vz","blimp_yaw"]
-T_0 = 2
+T_0 = 1
 T_MPC = 3
 DEG = 3
 DT = 0.1 #s
 CUT_OFF_FREQ = 0.3 #hz
+
+TARGET = "docking_port"
 
 
 if args.time is not None:
@@ -52,7 +56,7 @@ if args.save_path is not None:
 
 
 class PlotData():
-    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT):
+    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET):
         
         with open(CONFIG_PATH) as f:
             self.config = yaml.safe_load(f)
@@ -68,12 +72,25 @@ class PlotData():
         self.load_mode = LOAD_MODE
         self.load_feature_path = LOAD_FEATURE_PATH
         self.load_label_path = LOAD_LABEL_PATH
+        self.target = TARGET
         #Import required data data
         self.data = pd.read_csv(RUN_PATH)
         self.data["time"] = self.data["time"]-self.data["time"][0]
         self.data["blimp_px"] = self.data["blimp_px"]-self.data["blimp_px"][0]
         self.data["blimp_py"] = self.data["blimp_py"]-self.data["blimp_py"][0]
         self.data["blimp_pz"] = self.data["blimp_pz"]-self.data["blimp_pz"][0]
+        if self.target == "docking_port":
+            self.data["blimp_lin_vx"],self.data["blimp_lin_vy"],self.data["blimp_lin_vz"] = zip(*self.data.apply(lambda row : self.transform_vel(row),axis=1))
+            self.data["dp_roll"] = self.data["dp_roll"].apply(lambda x:self.remap_angle_range(x,-np.pi,np.pi,0,2*np.pi))
+            self.data["dp_yaw"] = self.data["dp_yaw"].apply(lambda x:self.remap_angle_range(x,-np.pi,np.pi,0,2*np.pi))
+            
+            
+            
+            
+            
+            # self.data["blimp_roll"] = self.data["dp_roll"]
+            # self.data["blimp_pitch"] = self.data["dp_pitch"]
+            # self.data["blimp_yaw"] = self.data["dp_yaw"]
         #Run functions to generate derivatives
         self.data["blimp_lin_ax"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_lin_vx"].to_numpy(),0,self.cut_off_freq)
         self.data["blimp_lin_ay"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_lin_vy"].to_numpy(),0,self.cut_off_freq)
@@ -83,9 +100,34 @@ class PlotData():
         self.data["blimp_ang_vz"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_yaw"].to_numpy(),0,self.cut_off_freq)
         x_raw = self.extract_features()
         self.prediction_generator = PredictionGenerator(CONFIG_PATH,MODEL_PATH,IGNORE_ROLL_MOMENT,False,x_raw,LOAD_CHECKPOINT)
-
         return
     
+    def remap_angle_range(self,angle,old_lower_angle,old_upper_angle,new_lower_angle,new_upper_angle):
+        m = (new_upper_angle-new_lower_angle) / (old_upper_angle-old_lower_angle)
+        new_angle = m * (angle - old_lower_angle) + new_lower_angle
+        return new_angle
+        
+    
+    def transform_vel(self,row):
+        v = Vector3Stamped()
+        v.vector.x = row["dp_lin_vx"]
+        v.vector.y = row["dp_lin_vy"]
+        v.vector.z = row["dp_lin_vz"]
+
+        t = TransformStamped()
+        t.transform.translation.x = row["dp_transform_px"]
+        t.transform.translation.y = row["dp_transform_py"]
+        t.transform.translation.z = row["dp_transform_pz"]
+
+        t.transform.rotation.x = row["dp_transform_qx"]
+        t.transform.rotation.y = row["dp_transform_qy"]
+        t.transform.rotation.z = row["dp_transform_qz"]
+        t.transform.rotation.w = row["dp_transform_qw"]
+        
+        vt = tf2_geometry_msgs.do_transform_vector3(v, t)
+        return vt.vector.x ,vt.vector.y, vt.vector.z
+
+
     def diff_smoothing(self,x_h,x,x_dot0,cut_off_freq):
         cut_off_ang_freq = 2*np.pi * cut_off_freq
         x_dot_filtered = np.zeros(np.size(x))
@@ -103,9 +145,6 @@ class PlotData():
             x = data_clipped[self.features_list].to_numpy()
         elif self.load_mode == "DATASET":
             x = pd.read_csv(self.load_feature_path).drop("t",axis = 1).to_numpy()
-
-
-
         return x
     
     def extract_true_blimp_response(self):
@@ -274,9 +313,9 @@ class PlotData():
             ax_long_3.plot(t_nn,px_nn,color = "lime",linewidth = 2)
             ax_long_4.plot(t_nn,vx_nn,color = "lime",linewidth = 2)
             # ax_lat_4.plot(t_obs,vy_obs,linestyle = "dotted",color = "yellow")
-            ax_long_5.plot(self.data["time"],self.data["blimp_lin_vy"],color="blue",linewidth = 2)
-            ax_long_6.plot(self.data["time"],self.data["blimp_ang_vy"],color="blue",linewidth = 2)
-            ax_long_7.plot(self.data["time"],self.data["blimp_roll"],color="blue",linewidth = 2)
+            ax_long_5.plot(self.data["time"],self.data["blimp_lin_ax"],color="blue",linewidth = 2)
+            ax_long_6.plot(self.data["time"],self.data["blimp_ang_vy"],color="blue",linewidth = 2) 
+            ax_long_7.plot(self.data["time"],self.data["blimp_pitch"],color="blue",linewidth = 2)
             #Add background coloring
             self.color_plot_background(ax_long_4,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
             self.color_plot_background(ax_long_5,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
@@ -290,7 +329,7 @@ class PlotData():
             ax_long_3.set_ylabel("blimp p_x \n[m]")
             ax_long_4.set_ylabel("blimp lin. v_x \n[m/s]")
             ax_long_5.set_ylabel("reconstructed\nblimp lin. a_x \n[m/s**2]")
-            ax_long_6.set_ylabel("reconstructed\nblimp ang. v_x \n[rad/s]" )
+            ax_long_6.set_ylabel("reconstructed\nblimp pitch vel.\n[rad/s]" )
             ax_long_7.set_xlabel("time [s]")
             ax_long_7.set_ylabel("blimp pitch \n[rad]")
             #set title
@@ -337,8 +376,8 @@ class PlotData():
             ax_lat_3.plot(t_nn,py_nn,color = "lime",linewidth = 2)
             ax_lat_4.plot(t_nn,vy_nn,color = "lime",linewidth = 2)
             # ax_lat_4.plot(t_obs,vy_obs,linestyle = "dotted",color = "yellow")
-            ax_lat_5.plot(self.data["time"],self.data["blimp_lin_vy"],color="blue",linewidth = 2)
-            ax_lat_6.plot(self.data["time"],self.data["blimp_ang_vy"],color="blue",linewidth = 2)
+            ax_lat_5.plot(self.data["time"],self.data["blimp_lin_ay"],color="blue",linewidth = 2)
+            ax_lat_6.plot(self.data["time"],self.data["blimp_ang_vx"],color="blue",linewidth = 2) 
             ax_lat_7.plot(self.data["time"],self.data["blimp_roll"],color="blue",linewidth = 2)
             #Add background coloring
             self.color_plot_background(ax_lat_4,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
@@ -360,9 +399,9 @@ class PlotData():
             ax_lat_3.set_ylabel("blimp p_y \n[m]")
             ax_lat_4.set_ylabel("blimp lin. v_y \n[m/s]")
             ax_lat_5.set_ylabel("reconstructed\nblimp lin. a_y \n[m/s**2]")
-            ax_lat_6.set_ylabel("reconstructed\nblimp ang. v_y \n[rad/s]" )
+            ax_lat_6.set_ylabel("reconstructed\nblimp roll vel.\n[rad/s]" )
             ax_lat_7.set_xlabel("time [s]")
-            ax_lat_7.set_ylabel("blimp roll \n[rad]")
+            ax_lat_7.set_ylabel("blimp pitch \n[rad]")
             #set title
             ax_lat_1.set_title("Lateral gust response "+"t="+str(self.t_0)+"\n"+self.run_path)
             #activate grid
@@ -423,7 +462,7 @@ class PlotData():
             ax_vert_3.set_ylabel("blimp p_z \n[m]")
             ax_vert_4.set_ylabel("blimp lin. v_z \n[m/s]")
             ax_vert_5.set_ylabel("reconstructed\nblimp lin. a_z \n[m/s**2]")
-            ax_vert_6.set_ylabel("reconstructed\nblimp ang. v_z \n[rad/s]" )
+            ax_vert_6.set_ylabel("reconstructed\nblimp yaw vel.\n[rad/s]" )
             ax_vert_7.set_xlabel("time [s]")
             ax_vert_7.set_ylabel("blimp yaw \n[rad]")
             #set title
@@ -549,6 +588,6 @@ class PlotBlimpResponseDataset(Dataset):
 
 
 if __name__ == '__main__':
-    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT)
+    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,FEATURES_LIST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET)
     plotter.plot()
     pass
