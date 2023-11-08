@@ -11,6 +11,8 @@ import torch.nn as nn
 from tqdm import tqdm
 from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
+from utils.code_snippets import extract_keys,has_key
+
 
 # Settings:
 PRINT_UPDATES = False
@@ -42,7 +44,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=False, gradient_clip=False, weight_pos=None):
+def train_loop(dataloader, model, loss_fn, optimizer, device, config,return_example=False, gradient_clip=False, weight_offset=None):
     size = len(dataloader.dataset)
     model.train()
     loss_train = 0
@@ -50,13 +52,144 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
         # Move data to device
         x, y = x.float().to(device), y.float().to(device)
 
+
         # Compute prediction and loss
         pred = model(x)
         # print("pred =",pred)
-        if weight_pos is None:
+        if weight_offset is None:
             loss = loss_fn(pred, y)
         else:
-            loss = weight_pos * loss_fn(pred, y[:, (0,1,4,5,8,9)]) + (1-weight_pos) * loss_fn(pred[:, (2,3,6,7,10,11)], y[:, (2,3,6,7,10,11)])
+            d_label_columns = []
+            abc_label_columns = []
+            abc_pred_columns = []
+            d_pred_columns = []
+            output_idx = 0
+            obs_idx = 0
+            if has_key(config["normalization"]["labels_and_predictions_range"],"a_x"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1
+            # columns_to_unnorm = np.array((0,1,2,3,4,5,6,7,8,9,10,11))
+            if has_key(config["normalization"]["labels_and_predictions_range"],"b_x"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1
+            if has_key(config["normalization"]["labels_and_predictions_range"],"c_x"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1             
+            if has_key(config["normalization"]["labels_and_predictions_range"],"d_x"): 
+                d_label_columns += [obs_idx]
+                d_pred_columns += [output_idx]
+                output_idx += 1  
+                obs_idx += 1
+            if has_key(config["normalization"]["labels_and_predictions_range"],"a_y"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"b_y"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"c_y"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1               
+            if has_key(config["normalization"]["labels_and_predictions_range"],"d_y"): 
+                d_label_columns += [obs_idx]
+                d_pred_columns += [output_idx]
+                output_idx += 1  
+                obs_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"a_z"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"b_z"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"c_z"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1            
+            if has_key(config["normalization"]["labels_and_predictions_range"],"d_z"): 
+                d_label_columns += [obs_idx]
+                d_pred_columns += [output_idx]
+                output_idx += 1  
+                obs_idx += 1
+            if has_key(config["normalization"]["labels_and_predictions_range"],"a_roll"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"b_roll"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"c_roll"): 
+                abc_label_columns += [14]    
+                abc_pred_columns += [output_idx]
+                output_idx += 1            
+            if has_key(config["normalization"]["labels_and_predictions_range"],"d_roll"): 
+                d_label_columns += [obs_idx]
+                d_pred_columns += [output_idx]
+                output_idx += 1  
+                obs_idx += 1    
+            if has_key(config["normalization"]["labels_and_predictions_range"],"a_pitch"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"b_pitch"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"c_pitch"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1             
+            if has_key(config["normalization"]["labels_and_predictions_range"],"d_pitch"): 
+                d_label_columns += [obs_idx]
+                d_pred_columns += [output_idx]
+                output_idx += 1  
+                obs_idx += 1     
+            if has_key(config["normalization"]["labels_and_predictions_range"],"a_yaw"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"b_yaw"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1  
+            if has_key(config["normalization"]["labels_and_predictions_range"],"c_yaw"): 
+                abc_label_columns += [obs_idx]
+                abc_pred_columns += [output_idx]
+                obs_idx += 1
+                output_idx += 1                
+            if has_key(config["normalization"]["labels_and_predictions_range"],"d_yaw"): 
+                d_label_columns += [obs_idx]
+                d_pred_columns += [output_idx]
+                output_idx += 1  
+                obs_idx += 1
+            d_label_columns = tuple(d_label_columns)
+            abc_label_columns = tuple(abc_label_columns)
+            abc_pred_columns = tuple(abc_pred_columns)
+            d_pred_columns = tuple(d_pred_columns)
+            loss = weight_offset * loss_fn(pred[:,d_pred_columns], y[:,d_label_columns]) + (1-weight_offset) * loss_fn(pred[:, abc_pred_columns], y[:, abc_label_columns])
         loss_train += loss * len(x)
 
         # Backpropagation
@@ -78,7 +211,7 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, return_example=Fal
         return loss_train
 
 
-def val_loop(dataloader, model, loss_fn, device, return_example=False, return_data=False, weight_pos=None):
+def val_loop(dataloader, model, loss_fn, device, config, return_example=False, return_data=False, weight_offset=None):
     model.eval()
     size = len(dataloader.dataset)
     loss_val = 0
@@ -88,17 +221,147 @@ def val_loop(dataloader, model, loss_fn, device, return_example=False, return_da
         labels = None
     with torch.no_grad():
         for x, y in dataloader:
-
+            
             # Move data to device
             x, y = x.float().to(device), y.float().to(device)
 
             # Compute prediction and loss
             pred = model(x)
-            if weight_pos is None:
+            if weight_offset is None:
                 loss = loss_fn(pred, y)
             else:
-                loss = weight_pos * loss_fn(pred[:, (0, 1, 4, 5, 8, 9)], y[:, (0, 1, 4, 5, 8, 9)]) + (
-                            1 - weight_pos) * loss_fn(pred[:, (2, 3, 6, 7, 10, 11)], y[:, (2, 3, 6, 7, 10, 11)])
+                d_label_columns = []
+                abc_label_columns = []
+                abc_pred_columns = []
+                d_pred_columns = []
+                output_idx = 0
+                obs_idx = 0
+                if has_key(config["normalization"]["labels_and_predictions_range"],"a_x"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1
+                # columns_to_unnorm = np.array((0,1,2,3,4,5,6,7,8,9,10,11))
+                if has_key(config["normalization"]["labels_and_predictions_range"],"b_x"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1
+                if has_key(config["normalization"]["labels_and_predictions_range"],"c_x"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1             
+                if has_key(config["normalization"]["labels_and_predictions_range"],"d_x"): 
+                    d_label_columns += [obs_idx]
+                    d_pred_columns += [output_idx]
+                    output_idx += 1  
+                    obs_idx += 1
+                if has_key(config["normalization"]["labels_and_predictions_range"],"a_y"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"b_y"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"c_y"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1               
+                if has_key(config["normalization"]["labels_and_predictions_range"],"d_y"): 
+                    d_label_columns += [obs_idx]
+                    d_pred_columns += [output_idx]
+                    output_idx += 1  
+                    obs_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"a_z"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"b_z"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"c_z"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1            
+                if has_key(config["normalization"]["labels_and_predictions_range"],"d_z"): 
+                    d_label_columns += [obs_idx]
+                    d_pred_columns += [output_idx]
+                    output_idx += 1  
+                    obs_idx += 1
+                if has_key(config["normalization"]["labels_and_predictions_range"],"a_roll"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"b_roll"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"c_roll"): 
+                    abc_label_columns += [14]    
+                    abc_pred_columns += [output_idx]
+                    output_idx += 1            
+                if has_key(config["normalization"]["labels_and_predictions_range"],"d_roll"): 
+                    d_label_columns += [obs_idx]
+                    d_pred_columns += [output_idx]
+                    output_idx += 1  
+                    obs_idx += 1    
+                if has_key(config["normalization"]["labels_and_predictions_range"],"a_pitch"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"b_pitch"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"c_pitch"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1             
+                if has_key(config["normalization"]["labels_and_predictions_range"],"d_pitch"): 
+                    d_label_columns += [obs_idx]
+                    d_pred_columns += [output_idx]
+                    output_idx += 1  
+                    obs_idx += 1     
+                if has_key(config["normalization"]["labels_and_predictions_range"],"a_yaw"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"b_yaw"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1  
+                if has_key(config["normalization"]["labels_and_predictions_range"],"c_yaw"): 
+                    abc_label_columns += [obs_idx]
+                    abc_pred_columns += [output_idx]
+                    obs_idx += 1
+                    output_idx += 1                
+                if has_key(config["normalization"]["labels_and_predictions_range"],"d_yaw"): 
+                    d_label_columns += [obs_idx]
+                    d_pred_columns += [output_idx]
+                    output_idx += 1  
+                    obs_idx += 1
+                d_label_columns = tuple(d_label_columns)
+                abc_label_columns = tuple(abc_label_columns)
+                abc_pred_columns = tuple(abc_pred_columns)
+                d_pred_columns = tuple(d_pred_columns)
+                loss = weight_offset * loss_fn(pred[:, d_pred_columns], y[:, d_label_columns]) + (
+                            1 - weight_offset) * loss_fn(pred[:, abc_pred_columns], y[:, abc_label_columns])
             loss_val += loss * len(x)
 
             # Compute detailed loss
@@ -144,10 +407,14 @@ def main(args):
     dataset_dir = args.dataset_dir if args.dataset_dir is not None else config["training"]["dataset_dir"]
     data_train = BlimpResponseDataset(os.path.join(dataset_dir, args.train_folder, args.x_folder),
                                  os.path.join(dataset_dir, args.train_folder, args.y_folder),
-                                 x_transform_functions, normalizer.normalize_y)
+                                 config,
+                                 x_transform_functions, 
+                                 normalizer.normalize_y)
     data_val = BlimpResponseDataset(os.path.join(dataset_dir, args.val_folder, args.x_folder),
                                os.path.join(dataset_dir, args.val_folder, args.y_folder),
-                               x_transform_functions, normalizer.normalize_y)
+                               config,
+                               x_transform_functions, 
+                               normalizer.normalize_y)
 
     # Configure dataloader
     dataloader_train = DataLoader(data_train, batch_size=config["training"]["mini_batch_size"], shuffle=True)
@@ -159,8 +426,6 @@ def main(args):
     # Define loss function
     if config["training"]["loss_fn"] == "ordered":
         loss_fn = nn.MSELoss()
-    elif config["training"]["loss_fn"] == "arbitrary_order":
-        loss_fn = ArbitraryOrderMSE(config["updrafts"]["n"][1])
     else:
         raise RuntimeError("Invalid config for loss function selection.")
 
@@ -186,12 +451,12 @@ def main(args):
         if PRINT_UPDATES:
             print(f"\nEpoch {epoch + 1}\n-------------------------------")
         loss_train, example_pred_train, example_label_train = train_loop(dataloader_train, model, loss_fn, optimizer,
-                                                                         device, return_example=True,
+                                                                         device, config,return_example=True,
                                                                          gradient_clip=config["training"]["gradient_clipping"],
-                                                                         weight_pos=config["training"]["weight_pos"])
+                                                                         weight_offset=config["training"]["weight_offset"])
         loss_val, example_pred_val, example_label_val, preds, labels = val_loop(dataloader_val, model, loss_fn,
-                                                                              device, return_example=True, return_data=True,
-                                                                                weight_pos=config["training"]["weight_pos"])
+                                                                              device, config, return_example=True, return_data=True,
+                                                                                weight_offset=config["training"]["weight_offset"])
 
         loss_list["train"].append(loss_train.item())
         loss_list["val"].append(loss_val.item())
