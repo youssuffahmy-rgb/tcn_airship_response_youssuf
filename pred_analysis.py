@@ -11,7 +11,7 @@ from torch.utils.data import Dataset, DataLoader
 import torch.optim as optim
 import tf2_geometry_msgs
 from tf.transformations import euler_from_quaternion,quaternion_from_euler
-from geometry_msgs.msg import TransformStamped, Vector3Stamped
+from geometry_msgs.msg import TransformStamped, Vector3Stamped, PoseStamped
 
 import os
 import argparse
@@ -24,8 +24,10 @@ args = parser.parse_args()
 
 
 
-CONFIG_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/config/config_v2.10.yaml"
-MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/models/model_v2.10.pth"
+# CONFIG_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/config/config_v2.10.yaml"
+# MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/models/model_v2.10.pth"
+MODEL_PATH =   "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/models/model_v2.9.pth"
+CONFIG_PATH =  "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/config/config_v2.9.yaml"
 # MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/checkpoints/latest_checkpoint_v2.10.pth"
 LOAD_CHECKPOINT = False
 IGNORE_ROLL_MOMENT = False
@@ -81,16 +83,29 @@ class PlotData():
         self.data["blimp_pz"] = self.data["blimp_pz"]-self.data["blimp_pz"][0]
         if self.target == "docking_port":
             self.data["blimp_lin_vx"],self.data["blimp_lin_vy"],self.data["blimp_lin_vz"] = zip(*self.data.apply(lambda row : self.transform_vel(row),axis=1))
-            self.data["dp_roll"] = self.data["dp_roll"].apply(lambda x:self.remap_angle_range(x,-np.pi,np.pi,0,2*np.pi))
-            self.data["dp_yaw"] = self.data["dp_yaw"].apply(lambda x:self.remap_angle_range(x,-np.pi,np.pi,0,2*np.pi))
             
+            self.data["dp_qx"],self.data["dp_qy"], self.data["dp_qz"], self.data["dp_qw"],self.data["dp_roll"],self.data["dp_pitch"], self.data["dp_yaw"] = zip(*self.data.apply(lambda row : self.transform_orientation(row),axis=1))
             
+
+            # self.data["dp_roll"] = self.data["dp_roll"].apply(lambda x:self.remap_angle_range(x,-np.pi,np.pi,0,2*np.pi))
+            # self.data["dp_yaw"] = self.data["dp_yaw"].apply(lambda x:self.remap_angle_range(x,-np.pi,np.pi,0,2*np.pi))
             
+            self.data["blimp_px"] = self.data["dp_px"]
+            self.data["blimp_py"] = self.data["dp_py"]
+            self.data["blimp_pz"] = self.data["dp_pz"]
+
+            self.data["blimp_qx"] = self.data["dp_qx"]
+            self.data["blimp_qy"] = self.data["dp_qy"]
+            self.data["blimp_qz"] = self.data["dp_qz"]
+            self.data["blimp_qw"] = self.data["dp_qw"]
+
             
-            
-            # self.data["blimp_roll"] = self.data["dp_roll"]
-            # self.data["blimp_pitch"] = self.data["dp_pitch"]
-            # self.data["blimp_yaw"] = self.data["dp_yaw"]
+            self.data["blimp_roll"] = self.data["dp_roll"]
+            self.data["blimp_pitch"] = self.data["dp_pitch"]
+            self.data["blimp_yaw"] = self.data["dp_yaw"]
+
+
+
         #Run functions to generate derivatives
         self.data["blimp_lin_ax"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_lin_vx"].to_numpy(),0,self.cut_off_freq)
         self.data["blimp_lin_ay"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_lin_vy"].to_numpy(),0,self.cut_off_freq)
@@ -126,6 +141,32 @@ class PlotData():
         
         vt = tf2_geometry_msgs.do_transform_vector3(v, t)
         return vt.vector.x ,vt.vector.y, vt.vector.z
+
+    def transform_orientation(self,row):
+        p = PoseStamped()
+        p.pose.position.x = row["dp_px"]
+        p.pose.position.y = row["dp_py"]
+        p.pose.position.z = row["dp_pz"]
+        p.pose.orientation.x = row["dp_qx"]
+        p.pose.orientation.y = row["dp_qy"]
+        p.pose.orientation.z = row["dp_qz"]
+        p.pose.orientation.w = row["dp_qw"]
+
+
+        t = TransformStamped()
+        t.transform.translation.x = row["dp_transform_px"]
+        t.transform.translation.y = row["dp_transform_py"]
+        t.transform.translation.z = row["dp_transform_pz"]
+
+        t.transform.rotation.x = row["dp_transform_qx"]
+        t.transform.rotation.y = row["dp_transform_qy"]
+        t.transform.rotation.z = row["dp_transform_qz"]
+        t.transform.rotation.w = row["dp_transform_qw"]
+
+        pt = tf2_geometry_msgs.do_transform_pose(p,t)
+        qt = [pt.pose.orientation.x,pt.pose.orientation.y,pt.pose.orientation.z,pt.pose.orientation.w]
+        roll_t,pitch_t,yaw_t = euler_from_quaternion(qt)
+        return pt.pose.orientation.x,pt.pose.orientation.y,pt.pose.orientation.z,pt.pose.orientation.w,roll_t,pitch_t,yaw_t
 
 
     def diff_smoothing(self,x_h,x,x_dot0,cut_off_freq):
