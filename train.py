@@ -137,7 +137,7 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, config,return_exam
                 obs_idx += 1
                 output_idx += 1  
             if has_key(config["normalization"]["labels_and_predictions_range"],"c_roll"): 
-                abc_label_columns += [14]    
+                abc_label_columns += [obs_idx]
                 abc_pred_columns += [output_idx]
                 output_idx += 1            
             if has_key(config["normalization"]["labels_and_predictions_range"],"d_roll"): 
@@ -308,7 +308,7 @@ def val_loop(dataloader, model, loss_fn, device, config, return_example=False, r
                     obs_idx += 1
                     output_idx += 1  
                 if has_key(config["normalization"]["labels_and_predictions_range"],"c_roll"): 
-                    abc_label_columns += [14]    
+                    abc_label_columns += [obs_idx]
                     abc_pred_columns += [output_idx]
                     output_idx += 1            
                 if has_key(config["normalization"]["labels_and_predictions_range"],"d_roll"): 
