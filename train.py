@@ -16,7 +16,6 @@ from utils.code_snippets import extract_keys,has_key
 
 # Settings:
 PRINT_UPDATES = False
-UPDRAFT_PROPERTIES = ("blimp_lin_vy", "blimp_roll")
 
 
 def parse_args():
