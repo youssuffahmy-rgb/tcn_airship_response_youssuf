@@ -15,6 +15,7 @@ from geometry_msgs.msg import TransformStamped, Vector3Stamped, PoseStamped
 import os
 import argparse
 from utils.code_snippets import extract_keys,has_key
+from copy import deepcopy
 
 
 parser = argparse.ArgumentParser(description="Script for plotting data")
@@ -30,8 +31,8 @@ CONFIG_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/config/config_v0.13.
 MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/models/model_v0.13.pth"
 # MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/checkpoints/latest_checkpoint_v0.13.pth"
 
-MODEL_PATH =   "/home/pgoldschmid/src/multiple_tcn/tcn_5/tcn/models/model_v5.13.pth"
-CONFIG_PATH =  "/home/pgoldschmid/src/multiple_tcn/tcn_5/tcn/config/config_v5.13.yaml"
+MODEL_PATH =   "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/models/model_v2.13.pth"
+CONFIG_PATH =  "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/config/config_v2.13.yaml"
 # CONFIG_PATH =  "/home/pgoldschmid/src/multiple_tcn/tcn_4/tcn/config/config_v4.13.yaml"
 # MODEL_PATH =   "/home/pgoldschmid/src/multiple_tcn/tcn_4/tcn/checkpoints/latest_checkpoint_v4.13.pth"
 LOAD_CHECKPOINT = False
@@ -45,11 +46,16 @@ LOAD_FEATURE_PATH = "test"
 LOAD_LABEL_PATH = "test"
 # FEATURES_LIST = ["blimp_lin_vx","blimp_lin_ax","blimp_ang_vx","blimp_pitch","blimp_lin_vy","blimp_lin_ay","blimp_ang_vy","blimp_roll","blimp_lin_vz","blimp_lin_az","blimp_ang_vz","blimp_yaw"]
 # FEATURES_LIST = ["blimp_lin_vx","blimp_pitch"]
-T_0 = 1
-T_MPC = 1
+T_0 = 3
+T_MPC = 3
 DEG = 3
 DT = 0.1 #s
 CUT_OFF_FREQ = 0.3 #hz
+
+MULTI_T_MPC = 3*T_MPC #s
+MULTI_DT = T_MPC #s
+
+
 
 TARGET = "docking_port"
 CORRECT_OFFSET = True
@@ -65,15 +71,17 @@ if args.save_path is not None:
 
 
 class PlotData():
-    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET,CORRECT_OFFSET):
+    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET,CORRECT_OFFSET,MULTI_T_MPC,MULTI_DT):
         
         with open(CONFIG_PATH) as f:
             self.config = yaml.safe_load(f)
         #Store values in class
         self.t_0 = T_0
         self.t_mpc = T_MPC
+        self.multi_t_mpc = MULTI_T_MPC
         self.deg = DEG
         self.dt = DT
+        self.multi_dt = MULTI_DT
         self.cut_off_freq = CUT_OFF_FREQ
         self.plot_request = PLOT_REQUEST
         self.run_path = RUN_PATH
@@ -229,10 +237,47 @@ class PlotData():
         print("Angular polyfit calculated with",features_list[-1])
         c_v,tv,v = self.calc_poly_fit(self.data["time"].to_numpy(),self.data[features_list[0]].to_numpy(),self.t_0+self.config["dataset_info"]["sequence_length"]*self.dt,self.t_0+self.config["dataset_info"]["sequence_length"]*self.dt+self.t_mpc,self.deg)
         c_ang,tang,ang = self.calc_poly_fit(self.data["time"].to_numpy(),self.data[features_list[-1]].to_numpy(),self.t_0+self.config["dataset_info"]["sequence_length"]*self.dt,self.t_0+self.config["dataset_info"]["sequence_length"]*self.dt+self.t_mpc,self.deg)
-        
-
         return tv,v,ang,c_v,c_ang
-    
+
+    def generate_multi_predict(self):   
+        assert self.multi_dt <= self.t_mpc, "Choose smaller value for MULTI_DT (MULTI_DT < T_MPC)"
+        #Copy data
+        x_raw = deepcopy(self.x_raw)
+        #Calculate number of discrete steps used to generate new observation values
+        n_idx = int(np.ceil(self.multi_dt/self.dt))
+        #Calculate number of required prediction cycles
+        n_predict = int(np.rint(self.multi_t_mpc/(self.multi_dt)))
+        print("n_predict =",n_predict)
+        #Calculate prediction time vector
+        t_pred = np.arange(n_idx)*self.dt
+        #Init variables
+        t = self.data["time"].to_numpy()
+        idx_mpc_t0 = np.argmax(t>=self.t_0) + self.config["dataset_info"]["sequence_length"]
+        t_return = np.array([self.data["time"][idx_mpc_t0]])
+        v_return = np.array([x_raw[-1,0]])
+        ang_return = np.array([x_raw[-1,-1]])
+        #Iterate through different prediction cycles
+        for i in range(n_predict):
+            #Get prediction
+            self.prediction_generator.x_raw = x_raw
+            c_v,c_ang = self.prediction_generator.generate_prediction()
+            v_obs = self.evaluate_polynomial(c_v,t_pred,v_return[-1])
+            ang_obs = self.evaluate_polynomial(c_ang,t_pred,ang_return[-1])
+            #Attach new values to feature vector
+            x_raw = np.vstack((x_raw,np.transpose(np.vstack((v_obs,ang_obs)))))
+            #Select last n_observation_values elements to bring feature vector to the correct length
+            x_raw = x_raw[n_idx:,:]
+            #save values
+            t_return = np.hstack((t_return,t_pred+t_return[-1]))
+            v_return = np.hstack((v_return,v_obs))
+            ang_return = np.hstack((ang_return,ang_obs))
+        #Put prediction generator in original state
+        self.prediction_generator.x_raw = self.x_raw
+        return t_return,v_return,ang_return
+
+    def evaluate_polynomial(self,c,x,y0):
+        return c[0]*x**3 +c[1]*x**2 + c[2]*x + y0
+
     
     def extract_nn_blimp_response(self):
         t = self.data["time"].to_numpy()
@@ -273,13 +318,27 @@ class PlotData():
 
         return c,x_plot,y_plot
     
-    def color_plot_background(self,ax,x0,x_end,facecolor,alpha):
+    def color_plot_background(self,ax,x0,x_end,facecolor,alpha,linecolor = "white",linestyle = "dashed"):
 
         ylim = ax.get_ylim()    
         ax.axvspan(x0,x_end, facecolor=facecolor, alpha=alpha)
+        ax.vlines([x0,x_end],ylim[0],ylim[1],color = linecolor,linestyle = linestyle)
         return
 
     
+    def get_data_in_time_period(self,data_label,t_0,t_end):
+        t = self.data["time"].to_numpy()
+        idx_t0 = np.argmax(t>=t_0)
+        idx_tend = np.argmax(t>=t_end)
+        data_clipped = self.data.iloc[idx_t0:idx_tend]
+        t_return = data_clipped["time"].to_numpy()
+        # data_return = data_clipped[data_label].to_numpy()
+        data_return = data_clipped[data_label].to_numpy()  
+        return t_return,data_return
+
+
+
+
     def plot_x(self):
 
 
@@ -348,7 +407,8 @@ class PlotData():
 
 
     def plot_y(self):
-
+        
+        
 
         fig_long,(ax_long_1,ax_long_2,ax_long_3,ax_long_4,ax_long_5,ax_long_6,ax_long_7) = plt.subplots(7,1)
         
@@ -366,6 +426,12 @@ class PlotData():
         t_pf,v_pf,ang_pf,c_v,c_ang = self.extract_polyfit_blimp_response()
         ax_long_4.plot(t_pf,v_pf,color = "white",linewidth = 2)
         ax_long_7.plot(t_pf,ang_pf,color = "white",linewidth = 2)
+        #Get selected rows
+        sr = self.data[(self.data["time"]> self.config["dataset_info"]["sequence_length"]*self.dt + self.t_0) & (self.data["time"]<self.config["dataset_info"]["sequence_length"]*self.dt+self.t_0+self.multi_t_mpc)]
+        t0 = self.config["dataset_info"]["sequence_length"]*self.dt + self.t_0
+        tend = self.config["dataset_info"]["sequence_length"]*self.dt + self.t_0 + self.multi_t_mpc
+        t,v = self.get_data_in_time_period("blimp_lin_vy",t0,tend)
+        ax_long_4.plot(t,v,color = "white")
         # print("cx_pf:",cx_pf)
 
         #NN data
@@ -373,6 +439,10 @@ class PlotData():
         # print("cx_nn:",cx_nn)
         ax_long_4.plot(t_nn,v_nn,color = "lime",linewidth = 2)
         ax_long_7.plot(t_nn,ang_nn,color = "lime",linewidth = 2)
+        #NN multi predict
+        t_mp,v_mp,ang_mp = self.generate_multi_predict()
+        ax_long_4.plot(t_mp,v_mp,color = "orange",linewidth = 2)
+        ax_long_7.plot(t_mp,ang_mp,color = "orange",linewidth = 2)
         # ax_lat_4.plot(t_obs,vy_obs,linestyle = "dotted",color = "yellow")
         ax_long_5.plot(self.data["time"],self.data["blimp_lin_ay"],color="blue",linewidth = 2)
         ax_long_6.plot(self.data["time"],self.data["blimp_ang_vx"],color="blue",linewidth = 2) 
@@ -384,6 +454,13 @@ class PlotData():
         self.color_plot_background(ax_long_7,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
         self.color_plot_background(ax_long_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
         self.color_plot_background(ax_long_7,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+self.t_mpc,facecolor="indigo",alpha=0.8)
+        self.color_plot_background(ax_long_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+1*self.t_mpc,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+2*self.t_mpc,facecolor="indigo",alpha=0.8)
+        self.color_plot_background(ax_long_7,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+1*self.t_mpc,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+2*self.t_mpc,facecolor="indigo",alpha=0.8)
+        self.color_plot_background(ax_long_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+2*self.t_mpc,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+3*self.t_mpc,facecolor="indigo",alpha=0.8)
+        self.color_plot_background(ax_long_7,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+2*self.t_mpc,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"]+3*self.t_mpc,facecolor="indigo",alpha=0.8)
+
+
+
         #add labels
         ax_long_1.set_ylabel("gust v_y \n[m/s]")
         ax_long_2.set_ylabel("gust status \n[-]")
@@ -590,6 +667,6 @@ class PlotBlimpResponseDataset(Dataset):
 
 
 if __name__ == '__main__':
-    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET,CORRECT_OFFSET)
+    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET,CORRECT_OFFSET,MULTI_T_MPC,MULTI_DT)
     plotter.plot()
     pass
