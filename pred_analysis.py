@@ -12,9 +12,12 @@ import torch.optim as optim
 import tf2_geometry_msgs
 from tf.transformations import euler_from_quaternion,quaternion_from_euler
 from geometry_msgs.msg import TransformStamped, Vector3Stamped, PoseStamped
-
 import os
 import argparse
+from utils.code_snippets import get_feature_idx
+
+
+
 parser = argparse.ArgumentParser(description="Script for plotting data")
 parser.add_argument("-p","--save_path", help="Path to the save directory",default=None)
 parser.add_argument("-t","--time", help="Observation start time for plotting",default=None)
@@ -251,9 +254,15 @@ class PlotData():
         t_pred = np.arange(int(self.t_mpc*(1/self.dt)))*self.dt
         cx,cy,cz = self.prediction_generator.generate_prediction()
 
-        vx = cx[0]*t_pred**3 + cx[1]*t_pred**2 + cx[2]*t_pred**1 + cx[3]
-        vy = cy[0]*t_pred**3 + cy[1]*t_pred**2 + cy[2]*t_pred**1 + cy[3]
-        vz = cz[0]*t_pred**3 + cz[1]*t_pred**2 + cz[2]*t_pred**1 + cz[3]
+
+        vx_0 = self.prediction_generator.x_raw[-1,get_feature_idx(self.config["normalization"]["training_data_range"],"blimp_lin_vx")]
+        vy_0 = self.prediction_generator.x_raw[-1,get_feature_idx(self.config["normalization"]["training_data_range"],"blimp_lin_vy")]
+        vz_0 = self.prediction_generator.x_raw[-1,get_feature_idx(self.config["normalization"]["training_data_range"],"blimp_lin_vz")]
+
+
+        vx = cx[0]*t_pred**3 + cx[1]*t_pred**2 + cx[2]*t_pred**1 + vx_0
+        vy = cy[0]*t_pred**3 + cy[1]*t_pred**2 + cy[2]*t_pred**1 + vy_0
+        vz = cz[0]*t_pred**3 + cz[1]*t_pred**2 + cz[2]*t_pred**1 + vz_0
         px = self.integrate_b_over_a(self.dt,t_pred,vx,px0)
         py = self.integrate_b_over_a(self.dt,t_pred,vy,py0)
         pz = self.integrate_b_over_a(self.dt,t_pred,vz,pz0)
@@ -283,16 +292,14 @@ class PlotData():
         y = y_raw[(x_raw >= x_0) & (x_raw <= x_end)]
         #Convert relevant data to np
         x_init = x[0]
+        y_0 = y[0]
         x = x-x_init
         #perform polyfit
         c = np.polyfit(x,y,deg)
         c_flip = np.flip(c)
         x_plot = x +x_init
         y_plot = np.zeros(np.size(y))
-        for i in range(deg+1):
-            add_tmp = c_flip[i] * x**i
-            y_plot +=add_tmp
-
+        y_plot = c[0]*x**3 + c[1]*x**2 +c[2]*x**1 + y_0
         return c,x_plot,y_plot
     
     def color_plot_background(self,ax,x0,x_end,facecolor,alpha):
