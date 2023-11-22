@@ -29,20 +29,19 @@ args = parser.parse_args()
 
 
 
-CONFIG_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/config/config_v0.28.yaml"
-MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/models/model_v0.28.pth"
-
 CONFIG_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/config/config_v0.30.yaml"
-MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/checkpoints/latest_checkpoint_v0.30.pth"
+MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/models/model_v0.30.pth"
+
+# CONFIG_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/config/config_v0.30.yaml"
+# MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/checkpoints/latest_checkpoint_v0.30.pth"
 
 # MODEL_PATH = "/home/pgoldschmid/src/tcn-updrafts-estimator/checkpoints/latest_checkpoint_v0.13.pth"
 # MODEL_PATH =   "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/models/model_v2.13.pth"
 # CONFIG_PATH =  "/home/pgoldschmid/src/multiple_tcn/tcn_2/tcn/config/config_v2.13.yaml"
 # CONFIG_PATH =  "/home/pgoldschmid/src/multiple_tcn/tcn_4/tcn/config/config_v4.13.yaml"
 # MODEL_PATH =   "/home/pgoldschmid/src/multiple_tcn/tcn_4/tcn/checkpoints/latest_checkpoint_v4.13.pth"
-LOAD_CHECKPOINT = True
-IGNORE_ROLL_MOMENT = False
-RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_10/episode_450.csv"
+LOAD_CHECKPOINT = False
+RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_10/episode_440.csv"
 PLOT_REQUEST = ["lat","long","vert"]
 LOAD_MODE = "RUN" #"RUN" - load temporal sequence from specified run; "DATASET" - load temporal sequence from dataset
 # LOAD_FEATURE_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/extracted_dataset_v4_latlon/train/x/10.csv"
@@ -51,7 +50,7 @@ LOAD_FEATURE_PATH = "test"
 LOAD_LABEL_PATH = "test"
 # FEATURES_LIST = ["blimp_lin_vx","blimp_lin_ax","blimp_ang_vx","blimp_pitch","blimp_lin_vy","blimp_lin_ay","blimp_ang_vy","blimp_roll","blimp_lin_vz","blimp_lin_az","blimp_ang_vz","blimp_yaw"]
 # FEATURES_LIST = ["blimp_lin_vx","blimp_pitch"]
-T_0 = 2
+T_0 = 1
 T_MPC = 3
 DEG = 3
 DT = 0.1 #s
@@ -63,7 +62,7 @@ MULTI_DT = T_MPC #s
 
 
 TARGET = "docking_port"
-CORRECT_OFFSET = True
+MS_STEPS = 4
 
 
 if args.time is not None:
@@ -76,7 +75,7 @@ if args.save_path is not None:
 
 
 class PlotData():
-    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET,CORRECT_OFFSET,MULTI_T_MPC,MULTI_DT):
+    def __init__(self,CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,TARGET,MS_STEPS):
         
         with open(CONFIG_PATH) as f:
             self.config = yaml.safe_load(f)
@@ -86,7 +85,6 @@ class PlotData():
         self.multi_t_mpc = MULTI_T_MPC
         self.deg = DEG
         self.dt = DT
-        self.multi_dt = MULTI_DT
         self.cut_off_freq = CUT_OFF_FREQ
         self.plot_request = PLOT_REQUEST
         self.run_path = RUN_PATH
@@ -94,7 +92,7 @@ class PlotData():
         self.load_feature_path = LOAD_FEATURE_PATH
         self.load_label_path = LOAD_LABEL_PATH
         self.target = TARGET
-        self.correct_offset = CORRECT_OFFSET
+        self.ms_steps = MS_STEPS
         self.motion_dir = self.get_motion_direction()
         if self.motion_dir == "x": self.angle_name = "pitch"
         elif self.motion_dir == "y": self.angle_name = "roll"
@@ -143,7 +141,7 @@ class PlotData():
         self.data["blimp_ang_vy"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_pitch"].to_numpy(),0,self.cut_off_freq)
         self.data["blimp_ang_vz"] = self.diff_smoothing(self.data["time"].to_numpy(),self.data["blimp_yaw"].to_numpy(),0,self.cut_off_freq)
         self.x_raw,_ = self.extract_features()
-        self.prediction_generator = PredictionGenerator(CONFIG_PATH,MODEL_PATH,IGNORE_ROLL_MOMENT,False,self.x_raw,LOAD_CHECKPOINT)
+        self.prediction_generator = PredictionGenerator(CONFIG_PATH,MODEL_PATH,False,False,self.x_raw,LOAD_CHECKPOINT)
         return
     
     def get_motion_direction(self):
@@ -375,7 +373,7 @@ class PlotData():
 
 
         #Iterate through different prediction cycles
-        for i in range(4):
+        for i in range(self.ms_steps):
             #Get predictions
             v_x_raw,ang_x_raw = self.calculate_raw_prediction(x_raw_pd.drop("time",axis=1).to_numpy(),motion_key="x")
             v_x_smoothed,ang_x_smoothed = self.calculate_smoothed_prediction(v_x_raw,ang_x_raw)
@@ -451,18 +449,30 @@ class PlotData():
         idx_mpc_t0 = np.argmax(t>=self.t_0) + self.config["dataset_info"]["sequence_length"]
         t_pred = np.arange(self.config["dataset_info"]["sequence_length"])*self.dt
         pred = np.transpose(self.prediction_generator.generate_prediction())
+
         if self.motion_dir == "xy":
-            print("Asuuming that there is vx, vy, roll, pitch in the prediction")
-            v = pred[:,:2]
-            ang = pred[:,2:]
-            if motion_key == "x":
-                v=v[:,0]
-                ang=ang[:,1]
-                print("vx,pitch used")
-            elif motion_key == "y":
-                v=v[:,1]
-                ang=ang[:,0]
-                print("vy,roll used")
+            if np.min(np.shape(pred)) == 4:
+                print("Asuuming that there is vx, vy, roll, pitch in the prediction")
+                v = pred[:,:2]
+                ang = pred[:,2:]
+                
+                if motion_key == "x":
+                    v=v[:,0]
+                    ang=ang[:,1]
+                    print("vx,pitch used")
+                elif motion_key == "y":
+                    v=v[:,1]
+                    ang=ang[:,0]
+                    print("vy,roll used")
+            elif np.min(np.shape(pred)) == 2:
+                print("Assuming that there is vx,vy in the observations")
+                v = pred
+                if motion_key == "x":
+                    v = v[:,0]
+                elif motion_key == "y":
+                    v = v[:,1]
+                ang = np.zeros(np.shape(pred))
+
         elif self.motion_dir == "x":
 
             if np.shape(pred)[1] == 2:
@@ -586,12 +596,9 @@ class PlotData():
         self.color_plot_background(ax_long_7,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
         self.color_plot_background(ax_long_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.4)
         self.color_plot_background(ax_long_7,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.4)
-        self.color_plot_background(ax_long_4,self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_7,self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_4,self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_7,self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_4,self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*5*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_7,self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*5*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
+        for i in range(1,self.ms_steps+1):
+            self.color_plot_background(ax_long_4,self.t_0+self.dt*i*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*(i+1)*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
+            self.color_plot_background(ax_long_7,self.t_0+self.dt*i*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*(i+1)*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
         #add labels
         ax_long_1.set_ylabel("gust v_x \n[m/s]")
         ax_long_2.set_ylabel("gust status \n[-]")
@@ -677,13 +684,9 @@ class PlotData():
         self.color_plot_background(ax_long_7,self.t_0,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],facecolor="yellow",alpha=0.5)
         self.color_plot_background(ax_long_4,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.4)
         self.color_plot_background(ax_long_7,self.t_0+self.dt*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.4)
-        self.color_plot_background(ax_long_4,self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_7,self.t_0+self.dt*2*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_4,self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_7,self.t_0+self.dt*3*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_4,self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*5*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        self.color_plot_background(ax_long_7,self.t_0+self.dt*4*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*5*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
-        
+        for i in range(1,self.ms_steps+1):
+            self.color_plot_background(ax_long_4,self.t_0+self.dt*i*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*(i+1)*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
+            self.color_plot_background(ax_long_7,self.t_0+self.dt*i*self.config["dataset_info"]["sequence_length"],self.t_0+self.dt*(i+1)*self.config["dataset_info"]["sequence_length"],facecolor="indigo",alpha=0.2)
         #add labels
         ax_long_1.set_ylabel("gust v_y \n[m/s]")
         ax_long_2.set_ylabel("gust status \n[-]")
@@ -885,6 +888,6 @@ class PlotBlimpResponseDataset(Dataset):
 
 
 if __name__ == '__main__':
-    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,IGNORE_ROLL_MOMENT,TARGET,CORRECT_OFFSET,MULTI_T_MPC,MULTI_DT)
+    plotter = PlotData(CONFIG_PATH,RUN_PATH,PLOT_REQUEST,T_0,T_MPC,DEG,DT,CUT_OFF_FREQ,LOAD_MODE,LOAD_FEATURE_PATH,LOAD_LABEL_PATH,LOAD_CHECKPOINT,MODEL_PATH,TARGET,MS_STEPS)
     plotter.plot()
     pass
