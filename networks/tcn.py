@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import math
-
+import numpy as np
 
 class TCN(nn.Module):
     """
@@ -116,7 +116,8 @@ class TCN(nn.Module):
 
     @staticmethod
     def calc_output_length(input_length, kernel_size, stride=1, padding=0, dilation=1):
-        return math.floor((input_length + 2 * padding - dilation * (kernel_size - 1) - 1) / stride + 1)
+        output_length = math.floor((input_length + 2 * padding - dilation * (kernel_size - 1) - 1) / stride + 1)
+        return output_length
 
     def get_output_length_after_conv_layers(self):
         output_length = self.sequence_length
@@ -125,6 +126,7 @@ class TCN(nn.Module):
         return output_length
 
     def forward(self, x):
+
         for conv_layer in self.conv_layers:
             x = conv_layer(x)
 
