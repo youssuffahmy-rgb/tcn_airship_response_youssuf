@@ -5,3 +5,6 @@
 /config/config_debug.yaml
 /pf_estimates/
 /debug/
+networks/__pycache__/
+utils/__pycache__/
+
