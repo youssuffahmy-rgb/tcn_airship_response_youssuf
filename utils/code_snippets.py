@@ -20,3 +20,18 @@ def has_key(data,key):
     else:
         raise RuntimeError("Cannot find dict type structure. Cannot check if key is in input file.")
     return flag
+
+def get_feature_idx(data,feature_key):
+    idx = None
+    idx_count = 0
+    if isinstance(data, dict):
+        for key in extract_keys(data):
+            if key == feature_key:
+                idx = idx_count
+                break
+            else:
+                idx_count += 1
+    else:
+        raise RuntimeError("Cannot find dict type structure. Cannot check if key is in input file.")
+    if idx is None: raise KeyError("key not found in features")
+    return idx
