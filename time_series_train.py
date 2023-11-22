@@ -3,7 +3,6 @@ import json
 from utils.time_series_data import BlimpResponseDataset, Normalizer, remove_roll_moment
 from networks.tcn import TCN
 from networks.residual_block_tcn import CausalTCN
-from networks.time_series_causal_tcn  import TimeSeriesCausalTCN
 import numpy as np
 import yaml
 import os
