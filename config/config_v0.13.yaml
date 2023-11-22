@@ -1,0 +1,80 @@
+# Training settings
+dataset_info:
+    sequence_length: 98 #Number of timesteps in features
+    dt: 0.1 #s
+
+training:
+    experiment_name: v0.13  # e.g., version of config
+    description: dataset corrected, dp single direction testing with prediction of velocity and angle without equally weighted loss predicting only a,b,c coefficients
+    dataset_dir: /home/pgoldschmid/src/gust_analysis_sample_generation/extracted_dataset_v4_dp_latlonvert  # Directory where the dataset is stored
+    use_roll_moment_data: True  # Note: Adjust "obs_dim" accordingly.
+
+    epochs: 40  # Number of training epochs
+    mini_batch_size: 64  # Size of mini batches
+    loss_fn: ordered  # "ordered" or "arbitrary_order"
+    optimizer: adam  # "adam" or "sgd"
+    momentum: 0.9  # Momentum for sgd
+    lr: 0.001  # Learning rate
+    lr_decay_steps: [12,24,30]  # Number of epochs before learning rate decays by factor 0.1
+    weight_decay: 0.00001  # L2 regularization
+    gradient_clipping: 1  # Perform gradient norm clipping?, False or value
+    weight_offset: Null  # weight of MSE term for d_coefficients in loss function, (1-weight_pos) is used for other  properties
+
+# Min and max values used to normalize the training data and labels/predictions
+normalization:
+    output_range: [0, 1]  # Range of the data after normalization
+    training_data_range:
+        #The order matters - do not change order of features
+        blimp_lin_vx: [-2.9723752998563007 , 2.9723752998563007 ]
+        # blimp_lin_ax: [- 1.5367652492412611 , 1.5367652492412611 ]
+        # blimp_ang_vx: [- 1.3458923139882022 , 1.3458923139882022 ]
+        blimp_pitch:  [-0.7320526058676046 , 0.7320526058676046 ]
+        # blimp_lin_vy: [- 4.893047948274971 , 4.893047948274971 ]
+        # blimp_lin_ay: [- 2.8767852407299044 , 2.8767852407299044 ]
+        # blimp_ang_vy: [- 0.6160287270195834 , 0.6160287270195834 ]
+        # blimp_roll:   [- 1.2378721919460116 , 1.2378721919460116 ]
+        # blimp_lin_vz: [ - 3.824624678121335 , 3.824624678121335 ]
+        # blimp_lin_az: [ - 2.58296965883595 , 2.58296965883595 ]
+        # blimp_ang_vz: [ - 0.2583012905792117 , 0.2583012905792117 ]
+        # blimp_yaw:   [ - 0.2620882751281395 , 0.2620882751281395 ]]
+
+
+    labels_and_predictions_range:
+        a_x: [-0.7504555621625334 , 0.7504555621625334 ]
+        b_x: [-3.660399073124137 , 3.660399073124137 ]
+        c_x: [-4.797898853025115 , 4.797898853025115 ]
+        # d_x: [- 2.9721351042428075 , 2.9721351042428075 ]
+
+        # a_y: [- 0.8982477061538946 , 0.8982477061538946 ]
+        # b_y: [- 4.545813485814882 , 4.545813485814882 ]
+        # c_y: [- 5.938481781402403 , 5.938481781402403 ]
+        # d_y: [- 4.906539351970994 , 4.906539351970994 ]
+
+        # a_z: [- 0.8116942743408779 , 0.8116942743408779 ]
+        # b_z: [- 3.5669893105571 , 3.5669893105571 ]
+        # c_z: [- 5.481760564091806 , 5.481760564091806 ]
+        # d_z: [- 3.996340740554326 , 3.996340740554326 ]
+        # a_roll: [- 0.6003228598505324 , 0.6003228598505324 ]
+        # b_roll: [- 2.662502722205533 , 2.662502722205533 ]
+        # c_roll: [- 3.421811189015434 , 3.421811189015434 ]
+        # d_roll: [- 1.4212139361257636 , 1.4212139361257636 ]
+
+        a_pitch: [-0.2187944600632676 , 0.2187944600632676 ]
+        b_pitch: [-1.0114741442695794 , 1.0114741442695794 ]
+        c_pitch: [-1.147966419326309 , 1.147966419326309 ]
+        # d_pitch: [- 0.351770652585651 , 0.351770652585651 ]
+
+        # a_yaw: [- 0.1286266189686449 , 0.1286266189686449 ]
+        # b_yaw: [- 0.6209105911063251 , 0.6209105911063251 ]
+        # c_yaw: [- 0.5785514153177589 , 0.5785514153177589 ]
+        # d_yaw: [- 0.2441192013495071 , 0.2441192013495071 ]
+
+# Network settings
+network:
+    obs_dim: 2   # Dimension of input measurement vectors
+    emb_dim: 32  # Dimension of hidden space
+    out_dim: 6  # Dimension out output estimations 
+    normalization: layer_norm  # Apply normalization? (False, "batch_norm", or "layer_norm"
+    elementwise_affine_transformation: False  # Apply elementwise affine transformation when applying layer normalization
+    activation: relu  # Activation function ("relu" or "leaky_relu")
+    init_weights_normal: True  # Sample the initial network weights from a normal distribution

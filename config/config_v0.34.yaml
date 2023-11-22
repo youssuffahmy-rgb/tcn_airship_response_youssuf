@@ -1,0 +1,64 @@
+# Training settings
+dataset_info: &dataset_info
+    sequence_length: 98 #Number of timesteps in features
+    dt: 0.1 #s
+
+training:
+    experiment_name: v0.34  # e.g., version of config
+    description: dropout avtive but reduced, big dataset for long+lat, vel, for output vel. time series debugging
+    dataset_dir: /mnt/data_3/training_data/extracted_dataset_v9_dp_ts  # Directory where the dataset is stored
+    use_roll_moment_data: True  # Note: Adjust "obs_dim" accordingly.
+
+    epochs: 40  # Number of training epochs
+    mini_batch_size: 64  # Size of mini batches
+    loss_fn: ordered  # "ordered" or "arbitrary_order"
+    optimizer: adam  # "adam" or "sgd"
+    momentum: 0.9  # Momentum for sgd
+    lr: 0.0005  # Learning rate
+    lr_decay_steps: [12,24,30]  # Number of epochs before learning rate decays by factor 0.1
+    weight_decay: 0.00001  # L2 regularization
+    gradient_clipping: 0.8  # Perform gradient norm clipping? Numerical value of False
+    weight_offset: Null  # weight of MSE term for d_coefficients in loss function, (1-weight_pos) is used for other  properties
+
+# Min and max values used to normalize the training data and labels/predictions
+normalization:
+    output_range: [0, 1]  # Range of the data after normalization
+    training_data_range:
+        #The order matters - do not change order of features
+        blimp_lin_vx: [-3.196256750108074 , 3.196256750108074 ]
+        # blimp_lin_ax: [-2.4063443999428005 , 2.4063443999428005 ]
+        # blimp_ang_vx: [-1.8046307981432832 , 1.8046307981432832 ]
+        blimp_pitch:  [-0.7320526058676046 , 0.7320526058676046 ]
+# 
+        blimp_lin_vy: [-4.893047948274971 , 4.893047948274971 ]
+        # blimp_lin_ay: [-3.4774406285817503 , 3.4774406285817503 ]
+        # blimp_ang_vy: [-0.7960241572771706 , 0.7960241572771706 ]
+        blimp_roll:   [-1.2378721919460116 , 1.2378721919460116 ]
+ 
+        # blimp_lin_vz: [ -3.824624678121335 , 3.824624678121335 ]
+        # blimp_lin_az: [ -3.660812897540004 , 3.660812897540004 ]
+        # blimp_ang_vz: [ -0.3798796022798059 , 0.3798796022798059 ]
+        # blimp_yaw:    [ -0.2620882751281395 , 0.2620882751281395 ]
+
+
+    labels_and_predictions_range:
+        blimp_lin_vx: [-3.196256750108074 , 3.196256750108074 ]
+        blimp_lin_vy: [-4.893047948274971 , 4.893047948274971 ]
+        # blimp_lin_vz: [-3.824624678121335 , 3.824624678121335 ]
+
+        blimp_roll: [-1.2378721919460116 , 1.2378721919460116 ]
+        blimp_pitch: [-0.7320526058676046 , 0.7320526058676046 ]
+        # blimp_yaw: [-0.2620882751281395 , 0.2620882751281395 ]
+# Network settings
+network:
+    <<: *dataset_info
+    convolution_type: "causal_convolution"
+    weight_norm: False
+    dropout: 0
+    obs_dim: 4   # Dimension of input measurement vectors
+    emb_dim: 32  # Dimension of hidden space
+    out_dim: 4  # Dimension out output estimations 
+    normalization: layer_norm  # Apply normalization? (False, "batch_norm", or "layer_norm"
+    elementwise_affine_transformation: False  # Apply elementwise affine transformation when applying layer normalization
+    activation: relu  # Activation function ("relu" or "leaky_relu")
+    init_weights_normal: True  # Sample the initial network weights from a normal distribution
