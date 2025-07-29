@@ -14,11 +14,11 @@ class Normalizer:
 
         # Set min and max arrays for x
         self.min_x = np.array([minimum for minimum, maximum in config_norm["training_data_range"].values()])
-        self.max_x = np.array([maximum for maximum, maximum in config_norm["training_data_range"].values()])
+        self.max_x = np.array([maximum for minimum, maximum in config_norm["training_data_range"].values()])
 
         # Set min and max arrays for y
         self.min_y = np.array([minimum for minimum, maximum in config_norm["labels_and_predictions_range"].values()])
-        self.max_y = np.array([maximum for maximum, maximum in config_norm["labels_and_predictions_range"].values()])
+        self.max_y = np.array([maximum for minimum, maximum in config_norm["labels_and_predictions_range"].values()])
        
 
     def normalize_x(self, x):
@@ -57,11 +57,8 @@ class BlimpResponseDataset(Dataset):
         # Load and process feature (x)
         x_path = os.path.join(self.x_dir, f"{idx}.csv")
         x = pd.read_csv(x_path)
-        # x = x.drop(columns=["t"])
         observations = list(extract_keys(self.config["normalization"]["training_data_range"]))
-        # print("observation:",observations)
         x = x[observations].to_numpy()
-        # print("np.shape(x)",np.shape(x))
         if not len(x) == self.config["dataset_info"]["sequence_length"]:
             print(f"{idx}.csv",len(x))
         if self.x_transform:
@@ -76,12 +73,9 @@ class BlimpResponseDataset(Dataset):
         y_path = os.path.join(self.y_dir, f"{idx}.csv")
         y = pd.read_csv(y_path)
         labels = extract_keys(self.config["normalization"]["labels_and_predictions_range"])
-        # print("labels =",labels)
         y = y[labels].to_numpy()
 
-        # y = np.array([y["a_x"].to_numpy()[0],y["b_x"].to_numpy()[0],y["c_x"].to_numpy()[0],y["d_x"].to_numpy()[0],y["a_y"].to_numpy()[0],y["b_y"].to_numpy()[0],y["c_y"].to_numpy()[0],y["d_y"].to_numpy()[0],y["a_z"].to_numpy()[0],y["b_z"].to_numpy()[0],y["c_z"].to_numpy()[0],y["d_z"].to_numpy()[0]])
-        # print("||| shape: ",np.shape(y))
-        # y = y.to_numpy()
+
         if self.y_transform:
             try:
                 for t in self.y_transform:  # Multiple transform functions
@@ -92,5 +86,3 @@ class BlimpResponseDataset(Dataset):
         return x, y
 
 
-def remove_roll_moment(x):
-    return x[:, :-1]

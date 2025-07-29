@@ -1,0 +1,53 @@
+# Training settings
+dataset_info: &dataset_info
+    sequence_length: 98 #Number of timesteps in features
+    dt: 0.1 #s
+
+training:
+    experiment_name: v1.0  # e.g., version of config
+    description: state used for paper
+    dataset_dir: /mnt/data_3/training_data/dataset_v1  # Directory where the dataset is stored
+
+    epochs: 40  # Number of training epochs
+    mini_batch_size: 64  # Size of mini batches
+    loss_fn: ordered  # "ordered" or "arbitrary_order"
+    optimizer: adam  # "adam" or "sgd"
+    momentum: 0.9  # Momentum for sgd
+    lr: 0.0005  # Learning rate
+    lr_decay_steps: [12,24,30]  # Number of epochs before learning rate decays by factor 0.1
+    weight_decay: 0.00001  # L2 regularization
+    gradient_clipping: 0.8  # Perform gradient norm clipping? Numerical value of False
+    weight_offset: Null  # weight of MSE term for d_coefficients in loss function, (1-weight_pos) is used for other  properties
+
+# Min and max values used to normalize the training data and labels/predictions
+normalization:
+    output_range: [0, 1]  # Range of the data after normalization
+    training_data_range:
+        blimp_lin_vx: [-2.972375297305082 , 2.972375297305082 ]
+        blimp_pitch:  [-0.716618110629133 , 0.716618110629133 ]
+        blimp_lin_vy: [-4.835887684289745 , 4.835887684289745 ]
+        blimp_roll:   [-0.6575307663740093 , 0.6575307663740093 ]
+        blimp_lin_vz: [-3.835542753065009 , 3.835542753065009 ]
+        blimp_yaw:   [ -2.324389675972227 , 2.324389675972227 ]
+
+
+    labels_and_predictions_range:
+        blimp_lin_vx: [-2.972375297305082 , 2.972375297305082 ]
+        blimp_lin_vy: [-4.835887684289745 , 4.835887684289745 ]
+        blimp_lin_vz: [-3.835542753065009 , 3.835542753065009 ]
+        blimp_roll: [-0.6575307663740093 , 0.6575307663740093 ]
+        blimp_pitch: [-0.716618110629133 , 0.716618110629133 ]
+        blimp_yaw: [-2.324389675972227 , 2.324389675972227 ]
+# Network settings
+network:
+    <<: *dataset_info
+    convolution_type: "causal_convolution"
+    weight_norm: False
+    dropout: 0
+    obs_dim: 6   # Dimension of input measurement vectors
+    emb_dim: 32  # Dimension of hidden space
+    out_dim: 6  # Dimension out output estimations 
+    normalization: layer_norm  # Apply normalization? (False, "batch_norm", or "layer_norm"
+    elementwise_affine_transformation: False  # Apply elementwise affine transformation when applying layer normalization
+    activation: relu  # Activation function ("relu" or "leaky_relu")
+    init_weights_normal: True  # Sample the initial network weights from a normal distribution

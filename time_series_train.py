@@ -1,7 +1,6 @@
 import json
 
-from utils.time_series_data import BlimpResponseDataset, Normalizer, remove_roll_moment
-from networks.tcn import TCN
+from utils.time_series_data import BlimpResponseDataset, Normalizer
 from networks.residual_block_tcn import CausalTCN
 import numpy as np
 import yaml
@@ -70,7 +69,6 @@ def train_loop(dataloader, model, loss_fn, optimizer, device, config,return_exam
                 abc_pred_columns += [output_idx]
                 obs_idx += 1
                 output_idx += 1
-            # columns_to_unnorm = np.array((0,1,2,3,4,5,6,7,8,9,10,11))
             if has_key(config["normalization"]["labels_and_predictions_range"],"blimp_lin_vy"): 
                 abc_label_columns += [obs_idx]
                 abc_pred_columns += [output_idx]
@@ -153,7 +151,6 @@ def val_loop(dataloader, model, loss_fn, device, config, return_example=False, r
                     abc_pred_columns += [output_idx]
                     obs_idx += 1
                     output_idx += 1
-                # columns_to_unnorm = np.array((0,1,2,3,4,5,6,7,8,9,10,11))
                 if has_key(config["normalization"]["labels_and_predictions_range"],"blimp_lin_vy"): 
                     abc_label_columns += [obs_idx]
                     abc_pred_columns += [output_idx]
@@ -284,27 +281,18 @@ def main(args):
         loss_list["train"].append(loss_train.item())
         loss_list["val"].append(loss_val.item())
         preds, labels = preds.cpu().numpy(), labels.cpu().numpy()
-        # mse_per_updraft = calc_mse_per_updraft(preds, labels, normalizer, config["updrafts"]["n"][1])
-        # mae_per_property = calc_mae_per_property(preds, labels, normalizer)
+
 
         # Send info to TensorBoard
         writer.add_scalar(f"Loss/train", loss_train, epoch)
         writer.add_scalar(f"Loss/val", loss_val, epoch)
         writer.add_scalar(f"LR", lr_scheduler.get_last_lr()[0], epoch)
-        # for i in range(1, config["updrafts"]["n"][1]+1, 1):
-        #     for k in range(1, config["updrafts"]["n"][1]+1, 1):
-        #         if mse_per_updraft[i][k] == 0:
-        #             continue
-        #         else:
-        #             writer.add_scalar(f"MSE (val, {k} updraft(s)/updraft {i}", mse_per_updraft[i][k], epoch)
-        # for i, p in enumerate(UPDRAFT_PROPERTIES):
-        #     writer.add_scalar(f"MAE per Property (val, 1st updraft)/{p}", mae_per_property[i], epoch)
+       
         writer.add_text(f"Examples/train",
                         f"True: {example_label_train}  \n Pred: {example_pred_train}", epoch)
         writer.add_text(f"Examples/val",
                         f"True: {example_label_val}  \n Pred: {example_pred_val}", epoch)
 
-        # TODO: Add RMSE for unnormalized predictions of individual properties, first, second, and third updraft
 
         # Save checkpoint
         torch.save({'epoch': epoch,
