@@ -18,10 +18,10 @@ from utils.code_snippets import print_progress_bar
 
 
 
-CONFIG_PATH = "/home/pgoldschmid/src/multi_rotor_airship_docking/tcn_blimp_response/config/config_v1.0.yaml"
-MODEL_PATH = "/home/pgoldschmid/src/multi_rotor_airship_docking/tcn_blimp_response/models/model_v1.0.pth"
+CONFIG_PATH = "/home/pgoldschmid/src/multi_rotor_airship_docking/tcn_airship_response/config/config_v2.0.yaml"
+MODEL_PATH = "/home/pgoldschmid/src/multi_rotor_airship_docking/tcn_airship_response/models/model_v2.0.pth"
 RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_1"#0/episode_440.csv"
-RUN_PATH = "/mnt/data_3/gust_response_data/gustvmax3duration4_1/"#episode_0.csv"
+# RUN_PATH = "/mnt/data_3/gust_response_data/gustvmax3duration4_1/"#episode_0.csv"
 
 EPISODE_MIN_IDX = 1
 EPISODE_MAX_IDX = 30
