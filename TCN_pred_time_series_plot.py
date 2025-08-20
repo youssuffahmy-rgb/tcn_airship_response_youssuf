@@ -29,12 +29,11 @@ args = parser.parse_args()
 
 
 
-CONFIG_PATH = "/home/pgoldschmid/data_recording/multi_rotor_airship_docking/tcn_airship_response/config/config_v3.0.yaml"
-MODEL_PATH = "/home/pgoldschmid/data_recording/multi_rotor_airship_docking/tcn_airship_response/models/model_v3.0.pth"
+CONFIG_PATH = "config/config_v3.0.yaml"
+MODEL_PATH = "models/model_v3.0.pth"
 
 LOAD_CHECKPOINT = False
-RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_10/episode_11.csv"
-# RUN_PATH = "/mnt/data_3/tcn_training_data/run_10/episode_1.csv"
+RUN_PATH = "episode_11.csv"
 
 
 T_0 = 2.2 #s

@@ -18,11 +18,9 @@ from utils.code_snippets import print_progress_bar
 
 
 
-CONFIG_PATH = "/home/pgoldschmid/data_recording/multi_rotor_airship_docking/tcn_airship_response/config/config_v3.0.yaml"
-MODEL_PATH = "/home/pgoldschmid/data_recording/multi_rotor_airship_docking/tcn_airship_response/models/model_v3.0.pth"
-RUN_PATH = "/mnt/data_3/tcn_training_data/run_10"#0/episode_440.csv"
-RUN_PATH = "/mnt/data_3/gust_response_data/gustvmax4duration4_1"#0/episode_440.csv"
-# RUN_PATH = "/mnt/data_3/gust_response_data/gustvmax3duration4_1/"#episode_0.csv"
+CONFIG_PATH = "config/config_v3.0.yaml"
+MODEL_PATH = "models/model_v3.0.pth"
+RUN_PATH = "gustvmax4duration4_1"#specify here the path to you training data files
 
 EPISODE_MIN_IDX = 0
 EPISODE_MAX_IDX = 30
