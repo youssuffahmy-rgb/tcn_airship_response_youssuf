@@ -33,8 +33,8 @@ CONFIG_PATH = "/home/pgoldschmid/data_recording/multi_rotor_airship_docking/tcn_
 MODEL_PATH = "/home/pgoldschmid/data_recording/multi_rotor_airship_docking/tcn_airship_response/models/model_v3.0.pth"
 
 LOAD_CHECKPOINT = False
-RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_10/episode_440.csv"
-RUN_PATH = "/mnt/data_3/tcn_training_data/run_10/episode_1.csv"
+RUN_PATH = "/home/pgoldschmid/src/gust_analysis_sample_generation/data/run_10/episode_11.csv"
+# RUN_PATH = "/mnt/data_3/tcn_training_data/run_10/episode_1.csv"
 
 
 T_0 = 2.2 #s
@@ -478,20 +478,21 @@ class PlotData():
 
         #add labels
         ax_long_1.set_ylabel("Wind gust velocity \n[m/s]")
-        ax_long_2.set_ylabel("Airship velocity \n[m/s]")
+        ax_long_2.set_ylabel("Blimp velocity \n[m/s]")
+        ax_long_2.set_xlabel("t [s]")
 
 
         #set title and legends
         ax_long_1.set_title("Wind Gust")
-        ax_long_2.set_title("Predicted Effect of the Wind Gust on the Airship")
+        ax_long_2.set_title("Predicted Effect of the Wind Gust on the Blimp")
         ax_long_1.legend(ncols=1, loc='upper right')#,bbox_to_anchor=(0, 1) fontsize='small')
         # ax_long_1.legend()
-        ax_long_2.legend(ncols=3, loc='upper right')
+        ax_long_2.legend(ncols=3, loc='lower right')
         
         #activate grid
         ax_long_1.grid()
         ax_long_2.grid()
-        plt.savefig("wind_gust_prediction.png",bbox_inches="tight")
+        plt.savefig("wind_gust_prediction.svg",bbox_inches="tight")
 
         if args.save_path is not None:
             fig_long.savefig(os.path.join(save_fig_path,str(T_0)+'_x.png'), bbox_inches='tight')

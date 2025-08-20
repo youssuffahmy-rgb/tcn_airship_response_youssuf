@@ -400,10 +400,16 @@ class Analysis():
         rolling_mse_ms_ang_mean = np.mean(np.array(rolling_mse_ms_ang_list),axis=0)
         rolling_mse_c_ang_mean  = np.mean(np.array(rolling_mse_c_ang_list),axis=0)
 
-        print("rolling_mse_ms_v_mean",rolling_mse_ms_v_mean)
-        print("rolling_mse_c_v_mean",rolling_mse_c_v_mean)
-        print("rolling_mse_ms_ang_mean",rolling_mse_ms_ang_mean)
-        print("rolling_mse_c_ang_mean",rolling_mse_c_ang_mean)
+        print("Avg. RoMSE. TCN vel         Avg. RoMSE Const vel         Error improvement     ")
+        print("------------------------------------------------------------------------------------")
+        print(np.rint(rolling_mse_ms_v_mean[0]*10**4), "           ",np.rint(rolling_mse_c_v_mean[0]*10**4),"                ",np.rint(100*(rolling_mse_ms_v_mean[0]-rolling_mse_c_v_mean[0])/rolling_mse_c_v_mean[0]))
+        print(np.rint(rolling_mse_ms_v_mean[1]*10**4), "           ",np.rint(rolling_mse_c_v_mean[1]*10**4),"                ",np.rint(100*(rolling_mse_ms_v_mean[1]-rolling_mse_c_v_mean[1])/rolling_mse_c_v_mean[1]))
+        print(np.rint(rolling_mse_ms_v_mean[2]*10**4), "           ",np.rint(rolling_mse_c_v_mean[2]*10**4),"                ",np.rint(100*(rolling_mse_ms_v_mean[2]-rolling_mse_c_v_mean[2])/rolling_mse_c_v_mean[2]))
+
+        # print("rolling_mse_ms_v_mean",rolling_mse_ms_v_mean)
+        # print("rolling_mse_c_v_mean",rolling_mse_c_v_mean)
+        # print("rolling_mse_ms_ang_mean",rolling_mse_ms_ang_mean)
+        # print("rolling_mse_c_ang_mean",rolling_mse_c_ang_mean)
 
 
 
@@ -567,10 +573,10 @@ class Analysis():
 
 
 
-        rolling_mse_ms_v = (1/(W*N_MPC))*np.sum(mse_err_ms_v,axis=0)
-        rolling_mse_c_v = (1/(W*N_MPC))*np.sum(mse_err_c_v,axis=0)
-        rolling_mse_ms_ang = (1/(W*N_MPC))*np.sum(mse_err_ms_ang,axis=0)
-        rolling_mse_c_ang = (1/(W*N_MPC))*np.sum(mse_err_c_ang,axis=0)
+        rolling_mse_ms_v = (1/(W))*np.sum(mse_err_ms_v,axis=0)
+        rolling_mse_c_v = (1/(W))*np.sum(mse_err_c_v,axis=0)
+        rolling_mse_ms_ang = (1/(W))*np.sum(mse_err_ms_ang,axis=0)
+        rolling_mse_c_ang = (1/(W))*np.sum(mse_err_c_ang,axis=0)
 
         return rolling_mse_ms_v,rolling_mse_c_v,rolling_mse_ms_ang,rolling_mse_c_ang
 
