@@ -33,7 +33,7 @@ CONFIG_PATH = "config/config_v3.0.yaml"
 MODEL_PATH = "models/model_v3.0.pth"
 
 LOAD_CHECKPOINT = False
-RUN_PATH = "episode_11.csv"
+RUN_PATH = RUN_PATH = "/mnt/data_3/gust_response_data/evaulation_1_vk"
 
 
 T_0 = 2.2 #s
@@ -430,20 +430,22 @@ class PlotData():
 
     def plot_combined(self,motion_key=None):
 
-        plt.rcParams['text.usetex'] = True
+        plt.rcParams['text.usetex'] = False
         fig_long,(ax_long_1,ax_long_2) = plt.subplots(2,1,figsize=(8,6))
         
         
         
-        #Plot gust data        
-        ax_long_1.plot(self.data["time"],self.data["cur_gust_vel_x"],label = r"Wind gust $v_x$",color = "blue")
-        ax_long_1.plot(self.data["time"],self.data["cur_gust_vel_y"],label = r"Wind gust $v_y$",color = "red")
-        ax_long_1.plot(self.data["time"],self.data["cur_gust_vel_z"],label = r"Wind gust $v_z$",color = "orange")
+        t_all = self.data["time"].to_numpy()
+
+        #Plot gust data
+        ax_long_1.plot(t_all, self.data["cur_gust_vel_x"].to_numpy(), label = r"Wind gust $v_x$",color = "blue")
+        ax_long_1.plot(t_all, self.data["cur_gust_vel_y"].to_numpy(), label = r"Wind gust $v_y$",color = "red")
+        ax_long_1.plot(t_all, self.data["cur_gust_vel_z"].to_numpy(), label = r"Wind gust $v_z$",color = "orange")
 
         #True data over entire timespan
-        ax_long_2.plot(self.data["time"],self.data["blimp_lin_vx"],linestyle = "dotted",color = "blue",  label="True $v_x$",linewidth = 2)
-        ax_long_2.plot(self.data["time"],self.data["blimp_lin_vy"],linestyle = "dotted",color = "red",   label="True $v_y$",linewidth = 2)
-        ax_long_2.plot(self.data["time"],self.data["blimp_lin_vz"],linestyle = "dotted",color = "orange",label="True $v_z$",linewidth = 2)
+        ax_long_2.plot(t_all, self.data["blimp_lin_vx"].to_numpy(), linestyle = "dotted",color = "blue",  label="True $v_x$",linewidth = 2)
+        ax_long_2.plot(t_all, self.data["blimp_lin_vy"].to_numpy(), linestyle = "dotted",color = "red",   label="True $v_y$",linewidth = 2)
+        ax_long_2.plot(t_all, self.data["blimp_lin_vz"].to_numpy(), linestyle = "dotted",color = "orange",label="True $v_z$",linewidth = 2)
 
         #True data in prediction interval
         t0 = self.config["dataset_info"]["sequence_length"]*self.dt + self.t_0
@@ -484,9 +486,9 @@ class PlotData():
         #set title and legends
         ax_long_1.set_title("Wind Gust")
         ax_long_2.set_title("Predicted Effect of the Wind Gust on the Blimp")
-        ax_long_1.legend(ncols=1, loc='upper right')#,bbox_to_anchor=(0, 1) fontsize='small')
+        ax_long_1.legend(ncol=1, loc='upper right')#,bbox_to_anchor=(0, 1) fontsize='small')
         # ax_long_1.legend()
-        ax_long_2.legend(ncols=3, loc='lower right')
+        ax_long_2.legend(ncol=3, loc='lower right')
         
         #activate grid
         ax_long_1.grid()

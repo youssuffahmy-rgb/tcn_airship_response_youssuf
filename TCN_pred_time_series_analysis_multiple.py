@@ -20,7 +20,7 @@ from utils.code_snippets import print_progress_bar
 
 CONFIG_PATH = "config/config_v3.0.yaml"
 MODEL_PATH = "models/model_v3.0.pth"
-RUN_PATH = "gustvmax4duration4_1"#specify here the path to you training data files
+RUN_PATH = "/mnt/data_3/gust_response_data/evaulation_10" #specify here the path to you training data files
 
 EPISODE_MIN_IDX = 0
 EPISODE_MAX_IDX = 30
@@ -216,7 +216,7 @@ class Analysis():
 
 
 
-        t = data["time"].iloc[idx_start:idx_stop]
+        t = data["time"].iloc[idx_start:idx_stop].to_numpy()
 
 
         v = np.vstack((  data["blimp_lin_vx"].iloc[idx_start:idx_stop],data["blimp_lin_vy"].iloc[idx_start:idx_stop],data["blimp_lin_vz"].iloc[idx_start:idx_stop]))
@@ -466,9 +466,10 @@ class Analysis():
     def plot_sample(self,sample_idx,motion_key = None):
         print("plotting sample",sample_idx)
         s = self.sample_set[sample_idx]
+        t_obs = s.obs_init["time"].to_numpy()
         if motion_key == "x":
             fig,(ax_1,ax_2) = plt.subplots(2,1)
-            ax_1.plot(s.obs_init["time"],s.obs_init["blimp_lin_vx"],label = "obs.")
+            ax_1.plot(t_obs, s.obs_init["blimp_lin_vx"].to_numpy(), label = "obs.")
             ax_1.plot(s.t_ms,s.v_x_ms,color = "blue",label ="NN vel.")
             ax_1.plot(s.t_c,s.v_x_c,color = "red",label ="const vel. ")
             ax_1.plot(s.t_true,s.v_x_true,color = "cyan",label ="true")
@@ -477,16 +478,16 @@ class Analysis():
             ax_1.set_title("Comparsion longitudinal"+"\nNumber of multi steps: "+str(self.ms_steps)+"\n"+RUN_PATH+"\nSample ID "+str(sample_idx))
             ax_1.legend()
 
-            ax_2.plot(s.obs_init["time"],s.obs_init["blimp_roll"],label = "obs.")
+            ax_2.plot(t_obs, s.obs_init["blimp_roll"].to_numpy(), label = "obs.")
             ax_2.plot(s.t_ms,s.ang_x_ms,color = "blue",label ="NN vel.")
             ax_2.plot(s.t_c,s.ang_x_c,color = "red",label ="const vel. ")
             ax_2.plot(s.t_true,s.ang_x_true,color = "cyan",label ="true")
             ax_2.set_ylabel("pitch [rad]")
             ax_2.grid()
-            plt.show()    
+            plt.show()
         if motion_key == "y":
             fig,(ax_1,ax_2) = plt.subplots(2,1)
-            ax_1.plot(s.obs_init["time"],s.obs_init["blimp_lin_vy"],label = "obs.")
+            ax_1.plot(t_obs, s.obs_init["blimp_lin_vy"].to_numpy(), label = "obs.")
             ax_1.plot(s.t_ms,s.v_y_ms,color = "blue",label ="NN vel.")
             ax_1.plot(s.t_c,s.v_y_c,color = "red",label ="const vel. ")
             ax_1.plot(s.t_true,s.v_y_true,color = "cyan",label ="true")
@@ -494,16 +495,17 @@ class Analysis():
             ax_1.grid()
             ax_1.set_title("Comparsion lateral"+"\nNumber of multi steps: "+str(self.ms_steps)+"\n"+RUN_PATH+"\nSample ID "+str(sample_idx))
             ax_1.legend()
-            
-            ax_2.plot(s.obs_init["time"],s.obs_init["blimp_pitch"],label = "obs.")
+
+            ax_2.plot(t_obs, s.obs_init["blimp_pitch"].to_numpy(), label = "obs.")
             ax_2.plot(s.t_ms,s.ang_y_ms,color = "blue",label ="NN vel.")
             ax_2.plot(s.t_c,s.ang_y_c,color = "red",label ="const vel. ")
             ax_2.plot(s.t_true,s.ang_y_true,color = "cyan",label ="true")
             ax_2.set_ylabel("roll [rad]")
             ax_2.grid()
+            plt.show()
         if motion_key == "z":
             fig,(ax_1,ax_2) = plt.subplots(2,1)
-            ax_1.plot(s.obs_init["time"],s.obs_init["blimp_lin_vz"],label = "obs.")
+            ax_1.plot(t_obs, s.obs_init["blimp_lin_vz"].to_numpy(), label = "obs.")
             ax_1.plot(s.t_ms,s.v_z_ms,color = "blue",label ="NN vel.")
             ax_1.plot(s.t_c,s.v_z_c,color = "red",label ="const vel. ")
             ax_1.plot(s.t_true,s.v_z_true,color = "cyan",label ="true")
@@ -511,14 +513,14 @@ class Analysis():
             ax_1.grid()
             ax_1.set_title("Comparsion vertical"+"\nNumber of multi steps: "+str(self.ms_steps)+"\n"+RUN_PATH+"\nSample ID "+str(sample_idx))
             ax_1.legend()
-            
-            ax_2.plot(s.obs_init["time"],s.obs_init["blimp_yaw"],label = "obs.")
+
+            ax_2.plot(t_obs, s.obs_init["blimp_yaw"].to_numpy(), label = "obs.")
             ax_2.plot(s.t_ms,s.ang_z_ms,color = "blue",label ="NN vel.")
             ax_2.plot(s.t_c,s.ang_z_c,color = "red",label ="const vel. ")
             ax_2.plot(s.t_true,s.ang_z_true,color = "cyan",label ="true")
             ax_2.set_ylabel("yaw [rad]")
             ax_2.grid()
-            plt.show()                
+            plt.show()
 
 
     def calc_mse_of_sample(self,sample_idx):
@@ -684,4 +686,13 @@ class PlotBlimpResponseDataset(Dataset):
 if __name__ == '__main__':
     analysis = Analysis(TARGET,CONFIG_PATH,MODEL_PATH,RUN_PATH,MS_STEPS)
     analysis.create_analysis_sample_set_from_multiple_episodes()
+
+    # Plot one sample per episode for visual inspection (motion_key: "x", "y", or "z")
+    PLOT_EPISODE_IDX = 0   # which episode to visualise
+    PLOT_SAMPLE_IDX  = 50  # which prediction window within that episode
+    PLOT_AXIS        = "x" # "x" = longitudinal, "y" = lateral, "z" = vertical
+    analysis.x_raw = analysis.extract_features(analysis.data_list[PLOT_EPISODE_IDX], idx_start_extract=0)
+    analysis.create_analysis_sample_set(analysis.data_list[PLOT_EPISODE_IDX])
+    analysis.plot_sample(PLOT_SAMPLE_IDX, motion_key=PLOT_AXIS)
+    plt.show()
 
